@@ -77,8 +77,11 @@ st.markdown("""
 }
 
 /* Giảm khoảng trắng mặc định (khá lớn) phía trên cùng trang, để tiêu đề/tên đăng nhập nằm gần thanh công cụ
-   (Share/GitHub...) của Streamlit Cloud hơn thay vì cách xa 1 khoảng lớn như mặc định */
-.main .block-container { padding-top: 0.5rem !important; }
+   (Share/GitHub...) của Streamlit Cloud hơn thay vì cách xa 1 khoảng lớn như mặc định. Xác nhận đúng tên
+   data-testid="stMainBlockContainer" bằng cách soi trực tiếp trong file JS đã build kèm theo bản Streamlit
+   đang cài (1.58.0), không đoán suông theo class .block-container (dễ đổi tên giữa các bản). */
+[data-testid="stMainBlockContainer"] { padding-top: 0rem !important; }
+[data-testid="stSidebar"] [data-testid="stMainBlockContainer"] { padding-top: 1rem !important; }
 /* Popover tên đăng nhập + hàng chứa nó không cần khoảng cách dưới lớn - kéo khối tab bên dưới lên sát hơn */
 div[data-testid="stPopover"] { margin-bottom: -8px; }
 
