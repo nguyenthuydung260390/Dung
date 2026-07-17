@@ -46,6 +46,12 @@ IS_ADMIN = USER_ROLES.get(st.session_state.get('username'), 'viewer') == 'admin'
 st.session_state['is_admin'] = IS_ADMIN
 
 with st.sidebar:
+    st.markdown("""
+    <div style="background: linear-gradient(90deg, #2563eb, #1d4ed8); padding: 14px 16px; border-radius: 12px;
+                margin-bottom: 14px;">
+        <div style="color: #ffffff; font-size: 18px; font-weight: 700;">📦 Phân Bổ NVL &amp; KHSX</div>
+    </div>
+    """, unsafe_allow_html=True)
     st.write(f"👤 Xin chào **{st.session_state['name']}**")
     authenticator.logout("🚪 Đăng xuất", "sidebar")
 
@@ -142,15 +148,6 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown("""
-<div style="background: linear-gradient(90deg, #2563eb, #1d4ed8); padding: 22px 28px; border-radius: 16px;
-            margin-bottom: 22px; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);">
-    <div style="color: #ffffff; font-size: 26px; font-weight: 700;">📦 Hệ thống Phân bổ NVL &amp; Kế hoạch Sản xuất</div>
-    <div style="color: #dbeafe; font-size: 14px; margin-top: 6px;">
-        Tải các file dữ liệu (.csv hoặc .xlsx) lên để hệ thống tự động tính toán nhu cầu và lập kế hoạch sản xuất khả thi.
-    </div>
-</div>
-""", unsafe_allow_html=True)
 
 # ----------------- HÀM XỬ LÝ ĐỌC FILE THÔNG MINH -----------------
 HEADER_KEYWORDS = ['mã', 'tên', 'số lượng', 'định mức', 'tồn']
