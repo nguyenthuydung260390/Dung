@@ -78,7 +78,9 @@ st.markdown("""
 
 /* Giảm khoảng trắng mặc định (khá lớn) phía trên cùng trang, để tiêu đề/tên đăng nhập nằm gần thanh công cụ
    (Share/GitHub...) của Streamlit Cloud hơn thay vì cách xa 1 khoảng lớn như mặc định */
-.main .block-container { padding-top: 2rem; }
+.main .block-container { padding-top: 0.5rem !important; }
+/* Popover tên đăng nhập + hàng chứa nó không cần khoảng cách dưới lớn - kéo khối tab bên dưới lên sát hơn */
+div[data-testid="stPopover"] { margin-bottom: -8px; }
 
 /* Tab dạng pill bo tròn giống thanh menu trong ảnh mẫu */
 .stTabs [data-baseweb="tab-list"] {
