@@ -1,8 +1,11 @@
 import streamlit as st
 import pandas as pd
 import io
+import os
 import re
+import pickle
 import numpy as np
+from datetime import datetime
 from st_aggrid import AgGrid, GridOptionsBuilder, JsCode, GridUpdateMode
 import streamlit_authenticator as stauth
 
@@ -1076,6 +1079,191 @@ def replace_order_qty_in_lsx(lsx_text, new_qty):
         return s_clean[:m2.start(1)] + new_qty_str + s_clean[m2.end(1):] + suffix
     return s
 
+# ----------------- LƯU KẾT QUẢ PHÂN BỔ DÙNG CHUNG CHO NHIỀU NGƯỜI XEM (không cần mỗi người tự tải file lại) -----
+# Lưu vào 1 file trên đĩa của server đang chạy app - khi nhiều người cùng đăng nhập vào CÙNG 1 app đã deploy (vd
+# trên Streamlit Cloud), mọi người dùng chung 1 tiến trình server nên đọc/ghi file này là thấy kết quả của nhau
+# ngay, không cần tự tải lại file. Lưu ý: file này sẽ mất nếu app khởi động lại (redeploy/ngủ do không ai dùng
+# lâu) - khi đó cần ai đó tải file lên lại 1 lần.
+CAN_DOI_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "shared_cache", "last_can_doi_result.pkl")
+
+def save_can_doi_cache(payload):
+    os.makedirs(os.path.dirname(CAN_DOI_CACHE_PATH), exist_ok=True)
+    with open(CAN_DOI_CACHE_PATH, "wb") as f:
+        pickle.dump(payload, f)
+
+def load_can_doi_cache():
+    if not os.path.exists(CAN_DOI_CACHE_PATH):
+        return None
+    try:
+        with open(CAN_DOI_CACHE_PATH, "rb") as f:
+            return pickle.load(f)
+    except Exception:
+        return None
+
+
+def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thieu_don_hang_ncc,
+                            ngay_ve_map_combined, missing_ngay_ve_codes_cd, thieu_khong_co_ncc,
+                            has_ncc_file, so_du_du_cd):
+    """Vẽ 5 tab kết quả + nút xuất Excel/PO - dùng chung cho cả luồng vừa tính xong và luồng xem lại kết quả đã lưu (cache)."""
+    # ===== HIỂN THỊ 5 TAB (bôi màu qua AgGrid getRowStyle/cellStyle - xem show_filterable_table) =====
+    tong_so_lenh_cd = len(df_san_xuat_cd)
+    ty_le_hoan_thanh_cd = (so_du_du_cd / tong_so_lenh_cd * 100) if tong_so_lenh_cd else 0
+    with st.expander(f"📊 Tổng Quan: {so_du_du_cd}/{tong_so_lenh_cd} lệnh đủ 100% vật tư ({ty_le_hoan_thanh_cd:.0f}%)", expanded=False):
+        kpi1, kpi2, kpi3, kpi4 = st.columns(4)
+        kpi1.metric("Tổng số lệnh", f"{tong_so_lenh_cd:,}")
+        kpi2.metric("Đủ 100% vật tư", f"{so_du_du_cd:,}")
+        kpi3.metric("Còn thiếu", f"{tong_so_lenh_cd - so_du_du_cd:,}")
+        kpi4.metric("Tỷ lệ hoàn thành", f"{ty_le_hoan_thanh_cd:.0f}%")
+
+    # ===== TAB 4 - "Vật Tư -> Lệnh Sản Xuất" (giống Tab 2 nhưng gộp nhóm theo TỪNG VẬT TƯ trước, để
+    # xem 1 vật tư đang được rót cho những lệnh nào, theo đúng thứ tự ưu tiên đã phân bổ) =====
+    TAB4_COLS = [
+        'Mã Nguyên Vật Liệu', 'Tên Nguyên Vật Liệu', 'Nhóm ưu tiên', 'Lệnh sản xuất',
+        'Số lượng LSX', 'Đã xuất', 'Tổng nhu cầu', 'Tổng tồn kho thực tế', 'Tồn kho phân bổ',
+        'Thiếu hụt đơn lẻ (Số âm)', 'Số lượng mua', 'Ngày về'
+    ]
+    df_cd_theo_vattu_chi_tiet = df_cd_display[TAB4_COLS].copy()
+    df_cd_theo_vattu_chi_tiet = df_cd_theo_vattu_chi_tiet.sort_values(
+        by=['Mã Nguyên Vật Liệu', 'Nhóm ưu tiên', 'Tổng nhu cầu']
+    ).reset_index(drop=True)
+
+    # Dòng "tổng tồn" - 1 dòng/vật tư, đặt phía trên các dòng chi tiết theo lệnh, giống cấu trúc file gốc
+    # (mỗi vật tư có 1 dòng tổng rồi mới tới các dòng con theo từng Lệnh sản xuất). Số tồn kho tổng của
+    # vật tư đặt ở cột "Tồn kho phân bổ" để nổi bật ngay khi nhìn vào, các cột chi tiết-theo-lệnh để trống.
+    df_parent_rows = df_cd_tong_hop[['Mã NVL', 'Tên Nguyên Vật Liệu', 'Tổng Tồn Kho Gốc']].rename(
+        columns={'Mã NVL': 'Mã Nguyên Vật Liệu', 'Tổng Tồn Kho Gốc': 'Tồn kho phân bổ'}
+    ).set_index('Mã Nguyên Vật Liệu')
+    for col in ['Số lượng LSX', 'Đã xuất', 'Tổng nhu cầu', 'Tổng tồn kho thực tế', 'Thiếu hụt đơn lẻ (Số âm)']:
+        df_parent_rows[col] = ''
+    df_parent_rows['Nhóm ưu tiên'] = ''
+    df_parent_rows['Lệnh sản xuất'] = '(Tổng tồn kho vật tư)'
+    # "Số lượng mua"/"Ngày về" là thông tin theo TỪNG VẬT TƯ (không đổi theo lệnh) nên hiện luôn ở dòng
+    # tổng, không để trống như các cột chi tiết-theo-lệnh khác.
+    df_parent_rows['Số lượng mua'] = df_cd_tong_hop.set_index('Mã NVL')['Số lượng mua']
+    df_parent_rows['Ngày về'] = df_cd_tong_hop.set_index('Mã NVL')['Ngày về']
+
+    frames = []
+    for ma in df_cd_theo_vattu_chi_tiet['Mã Nguyên Vật Liệu'].unique():
+        frames.append(df_parent_rows.loc[[ma]].reset_index()[TAB4_COLS])
+        frames.append(df_cd_theo_vattu_chi_tiet[df_cd_theo_vattu_chi_tiet['Mã Nguyên Vật Liệu'] == ma])
+    df_cd_theo_vattu = pd.concat(frames, ignore_index=True)
+
+    tab_cd1, tab_cd2, tab_cd3, tab_cd4, tab_cd5 = st.tabs([
+        "📊 Tổng Hợp Vật Tư", "📋 Phân Bổ Chi Tiết", "✅ Kế Hoạch Sản Xuất", "🧪 Vật Tư → Lệnh Sản Xuất",
+        "🏭 Thiếu Hàng & NCC"
+    ])
+
+    with tab_cd1:
+        st.markdown("### 📊 Tổng Hợp Nhu Cầu Vật Tư")
+        show_filterable_table(
+            df_cd_tong_hop, key="grid_cd1",
+            numeric_cols=['Tổng Tồn Kho Gốc', 'Tổng Nhu Cầu Sản Xuất', 'Cân đối kho (Thiếu hụt / Dự trữ)', 'Số lượng mua'],
+            negative_cols=['Cân đối kho (Thiếu hụt / Dự trữ)'],
+            checklist_cols=['Mã NVL', 'Tên Nguyên Vật Liệu'],
+        )
+
+    with tab_cd2:
+        st.markdown("### 📋 Phân Bổ Chi Tiết Theo Vật Tư × Lệnh")
+        st.markdown("Nền đỏ = Lệnh đơn hàng thật (không phải T-). Cột **Ngày về** ưu tiên lấy theo file đã tải ở mục Ngày về Vật tư Thiếu phía trên (nếu có); nếu vật tư đó chưa có trong file tải lên thì lấy theo đúng ngày về/ghi chú công ty đã ghi sẵn trong file báo cáo.")
+        show_filterable_table(
+            df_cd_display, key="grid_cd2",
+            numeric_cols=['Số lượng LSX', 'Đã xuất', 'Tổng nhu cầu', 'Tổng tồn kho thực tế', 'Tồn kho phân bổ', 'Thiếu hụt đơn lẻ (Số âm)', 'Số lượng mua'],
+            negative_cols=['Thiếu hụt đơn lẻ (Số âm)'],
+            shortfall_target_col='Tồn kho phân bổ', shortfall_ref_col='Thiếu hụt đơn lẻ (Số âm)',
+            row_style_js=ROW_STYLE_PRIORITY1_CD_JS,
+            checklist_cols=['Lệnh sản xuất', 'Mã Nguyên Vật Liệu'],
+        )
+
+    with tab_cd3:
+        st.markdown("### ✅ Lệnh Đủ 100% Vật Tư")
+        st.markdown("Các cột **Ngày về** lấy theo ngày về **muộn nhất** trong số các vật tư đang thiếu của từng loại: "
+                    "Nguyên liệu (mã đầu 2,3), Bao bì cấp 1 (mã đầu 4), Bao bì cấp 2 (mã đầu 5).")
+        if not ngay_ve_map_combined:
+            st.info("💡 Chưa có Ngày về nào (cả file tải lên lẫn trong báo cáo gốc) nên các cột ngày về đang hiển thị '—'.")
+        elif missing_ngay_ve_codes_cd:
+            st.warning(f"⚠️ Còn {len(missing_ngay_ve_codes_cd)} mã vật tư đang thiếu nhưng chưa có ngày về trong file đã tải: "
+                       f"{', '.join(missing_ngay_ve_codes_cd[:20])}{' ...' if len(missing_ngay_ve_codes_cd) > 20 else ''}")
+        st.caption("Cột **Số lượng đơn hàng** lấy từ số ghi trong tên Lệnh sản xuất (vd \"...3000 lô...\" -> 3000); "
+                   "để trống nếu không tách được số lượng từ tên. **Số lượng có thể làm được** = Số lượng đơn hàng "
+                   "x tỷ lệ đáp ứng của vật tư khan hiếm nhất (nút thắt cổ chai) trong số vật tư lệnh đó cần.")
+        show_filterable_table(
+            df_san_xuat_cd, key="grid_cd3",
+            numeric_cols=['Số lượng đơn hàng', 'Số lượng có thể làm được'],
+            row_style_js=ROW_STYLE_PRIORITY1_CD_JS,
+            checklist_cols=['Lệnh sản xuất'],
+        )
+
+    with tab_cd4:
+        st.markdown("### 🧪 Vật Tư → Lệnh Sản Xuất")
+        st.markdown("Cùng dữ liệu với sheet Phân Bổ Chi Tiết, chỉ gộp nhóm lại theo TỪNG VẬT TƯ trước. Mỗi vật tư có 1 dòng nền xám "
+                     "**\"(Tổng tồn kho vật tư)\"** hiện tổng tồn kho ở cột Tồn kho phân bổ, sau đó là các dòng chi tiết theo từng Lệnh sản xuất "
+                     "sắp xếp theo đúng thứ tự ưu tiên đã phân bổ (nền đỏ = Lệnh đơn hàng thật) để thấy vật tư đó cấp đủ cho lệnh nào, hết hàng từ lệnh nào trở đi.")
+        show_filterable_table(
+            df_cd_theo_vattu, key="grid_cd4",
+            numeric_cols=['Số lượng LSX', 'Đã xuất', 'Tổng nhu cầu', 'Tổng tồn kho thực tế', 'Tồn kho phân bổ', 'Thiếu hụt đơn lẻ (Số âm)', 'Số lượng mua'],
+            negative_cols=['Thiếu hụt đơn lẻ (Số âm)'],
+            shortfall_target_col='Tồn kho phân bổ', shortfall_ref_col='Thiếu hụt đơn lẻ (Số âm)',
+            row_style_js=ROW_STYLE_PRIORITY1_PARENT_CD_JS,
+            checklist_cols=['Mã Nguyên Vật Liệu', 'Lệnh sản xuất'],
+        )
+
+    with tab_cd5:
+        st.markdown("### 🏭 Vật Tư Thiếu Cho Đơn Hàng Thật (Kèm Nhà Cung Cấp)")
+        st.markdown("Số lượng thiếu ở đây CHỈ cộng dồn trên các lệnh không phải dự trữ (đơn hàng thật đã được ưu tiên "
+                     "cấp tồn kho trước dự trữ ở các bảng trên) - phần T- dự trữ dù thiếu cũng không tính vào đây.")
+        if not has_ncc_file:
+            st.info("💡 Chưa tải file Danh mục NVL - Nhà cung cấp ở mục trên nên cột Mã NCC/Tên NCC đang để trống.")
+        elif thieu_khong_co_ncc:
+            st.warning(f"⚠️ Còn {len(thieu_khong_co_ncc)} mã vật tư thiếu nhưng không tìm thấy trong danh mục NCC đã tải: "
+                       f"{', '.join(thieu_khong_co_ncc[:20])}{' ...' if len(thieu_khong_co_ncc) > 20 else ''}")
+        show_filterable_table(
+            df_thieu_don_hang_ncc, key="grid_cd5",
+            numeric_cols=['Số lượng thiếu (đơn hàng thật)', 'Thành tiền', 'Đơn giá', 'Leadtime'],
+            checklist_cols=['Mã NVL', 'Mã NCC'],
+        )
+
+        st.divider()
+        with st.container(border=True):
+            st.markdown("#### 📄 Xuất PO Theo Nhà Cung Cấp")
+            st.markdown("Tải file **mẫu PO** của công ty lên - hệ thống sẽ tạo 1 file Excel, **mỗi Nhà cung cấp 1 sheet** "
+                         "đúng theo mẫu, các vật tư thiếu của CÙNG 1 NCC được liệt kê liền kề nhau ngay trong sheet/PO đó.")
+            file_po_mau = st.file_uploader(
+                "Chọn file mẫu PO (.xlsx)", type=['xlsx'], key="po_mau_file"
+            )
+            df_co_ncc = df_thieu_don_hang_ncc.dropna(subset=['Mã NCC'])
+            if file_po_mau is not None:
+                if df_co_ncc.empty:
+                    st.warning("Chưa có vật tư thiếu nào ghép được Nhà cung cấp để xuất PO - hãy tải file Danh mục NVL - NCC ở mục trên trước.")
+                else:
+                    po_buffer, so_po_created = generate_po_workbook(file_po_mau.getvalue(), df_co_ncc)
+                    st.success(f"🎯 Đã tạo **{so_po_created}** PO (mỗi PO = 1 sheet = 1 Nhà cung cấp).")
+                    st.download_button(
+                        label="📥 Tải File PO Theo Nhà Cung Cấp (.xlsx)",
+                        data=po_buffer.getvalue(),
+                        file_name="PO_theo_Nha_Cung_Cap.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        key="download_po"
+                    )
+
+    # ===== XUẤT FILE EXCEL 5 SHEET =====
+    buffer_cd = io.BytesIO()
+    with pd.ExcelWriter(buffer_cd, engine="openpyxl") as writer:
+        df_cd_tong_hop.to_excel(writer, sheet_name='Tong_Hop_Nhu_Cau_NVL', index=False)
+        df_cd_display.to_excel(writer, sheet_name='Phan_bo_cuon_chieu', index=False)
+        df_san_xuat_cd.to_excel(writer, sheet_name='Ke_Hoach_San_Xuat_Kha_Thi', index=False)
+        df_cd_theo_vattu.to_excel(writer, sheet_name='Vat_Tu_Den_Lenh_San_Xuat', index=False)
+        df_thieu_don_hang_ncc.to_excel(writer, sheet_name='Thieu_Don_Hang_That_NCC', index=False)
+
+    st.download_button(
+        label="📥 Tải Bảng Kết Quả 5 Sheet Về Excel",
+        data=buffer_cd.getvalue(),
+        file_name="Ket_qua_can_doi_vat_tu_LSX.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        key="download_can_doi"
+    )
+
+
+
 
 with tab_b:
     # ----------------- 1B. HOẶC: TẢI BÁO CÁO CÂN ĐỐI VẬT TƯ CHO LỆNH SẢN XUẤT (1 FILE DUY NHẤT) -----------------
@@ -1560,165 +1748,42 @@ with tab_b:
 
                     missing_ngay_ve_codes_cd = sorted(set(df_cd_nvl_lsx['KEY_NVL']) - set(ngay_ve_map_combined.keys()))
 
+                    save_can_doi_cache({
+                        'df_cd_tong_hop': df_cd_tong_hop, 'df_cd_display': df_cd_display,
+                        'df_san_xuat_cd': df_san_xuat_cd, 'df_thieu_don_hang_ncc': df_thieu_don_hang_ncc,
+                        'ngay_ve_map_combined': ngay_ve_map_combined,
+                        'missing_ngay_ve_codes_cd': missing_ngay_ve_codes_cd,
+                        'thieu_khong_co_ncc': thieu_khong_co_ncc,
+                        'has_ncc_file': file_ncc is not None, 'so_du_du_cd': so_du_du_cd,
+                        'uploaded_by': st.session_state.get('name', 'Không rõ'),
+                        'uploaded_at': datetime.now(), 'source_filename': file_can_doi.name,
+                    })
+
                     with subtab_result:
-                        # ===== HIỂN THỊ 5 TAB (bôi màu qua AgGrid getRowStyle/cellStyle - xem show_filterable_table) =====
-                        tong_so_lenh_cd = len(df_san_xuat_cd)
-                        ty_le_hoan_thanh_cd = (so_du_du_cd / tong_so_lenh_cd * 100) if tong_so_lenh_cd else 0
-                        with st.expander(f"📊 Tổng Quan: {so_du_du_cd}/{tong_so_lenh_cd} lệnh đủ 100% vật tư ({ty_le_hoan_thanh_cd:.0f}%)", expanded=False):
-                            kpi1, kpi2, kpi3, kpi4 = st.columns(4)
-                            kpi1.metric("Tổng số lệnh", f"{tong_so_lenh_cd:,}")
-                            kpi2.metric("Đủ 100% vật tư", f"{so_du_du_cd:,}")
-                            kpi3.metric("Còn thiếu", f"{tong_so_lenh_cd - so_du_du_cd:,}")
-                            kpi4.metric("Tỷ lệ hoàn thành", f"{ty_le_hoan_thanh_cd:.0f}%")
-
-                        # ===== TAB 4 - "Vật Tư -> Lệnh Sản Xuất" (giống Tab 2 nhưng gộp nhóm theo TỪNG VẬT TƯ trước, để
-                        # xem 1 vật tư đang được rót cho những lệnh nào, theo đúng thứ tự ưu tiên đã phân bổ) =====
-                        TAB4_COLS = [
-                            'Mã Nguyên Vật Liệu', 'Tên Nguyên Vật Liệu', 'Nhóm ưu tiên', 'Lệnh sản xuất',
-                            'Số lượng LSX', 'Đã xuất', 'Tổng nhu cầu', 'Tổng tồn kho thực tế', 'Tồn kho phân bổ',
-                            'Thiếu hụt đơn lẻ (Số âm)', 'Số lượng mua', 'Ngày về'
-                        ]
-                        df_cd_theo_vattu_chi_tiet = df_cd_display[TAB4_COLS].copy()
-                        df_cd_theo_vattu_chi_tiet = df_cd_theo_vattu_chi_tiet.sort_values(
-                            by=['Mã Nguyên Vật Liệu', 'Nhóm ưu tiên', 'Tổng nhu cầu']
-                        ).reset_index(drop=True)
-
-                        # Dòng "tổng tồn" - 1 dòng/vật tư, đặt phía trên các dòng chi tiết theo lệnh, giống cấu trúc file gốc
-                        # (mỗi vật tư có 1 dòng tổng rồi mới tới các dòng con theo từng Lệnh sản xuất). Số tồn kho tổng của
-                        # vật tư đặt ở cột "Tồn kho phân bổ" để nổi bật ngay khi nhìn vào, các cột chi tiết-theo-lệnh để trống.
-                        df_parent_rows = df_cd_tong_hop[['Mã NVL', 'Tên Nguyên Vật Liệu', 'Tổng Tồn Kho Gốc']].rename(
-                            columns={'Mã NVL': 'Mã Nguyên Vật Liệu', 'Tổng Tồn Kho Gốc': 'Tồn kho phân bổ'}
-                        ).set_index('Mã Nguyên Vật Liệu')
-                        for col in ['Số lượng LSX', 'Đã xuất', 'Tổng nhu cầu', 'Tổng tồn kho thực tế', 'Thiếu hụt đơn lẻ (Số âm)']:
-                            df_parent_rows[col] = ''
-                        df_parent_rows['Nhóm ưu tiên'] = ''
-                        df_parent_rows['Lệnh sản xuất'] = '(Tổng tồn kho vật tư)'
-                        # "Số lượng mua"/"Ngày về" là thông tin theo TỪNG VẬT TƯ (không đổi theo lệnh) nên hiện luôn ở dòng
-                        # tổng, không để trống như các cột chi tiết-theo-lệnh khác.
-                        df_parent_rows['Số lượng mua'] = df_cd_tong_hop.set_index('Mã NVL')['Số lượng mua']
-                        df_parent_rows['Ngày về'] = df_cd_tong_hop.set_index('Mã NVL')['Ngày về']
-
-                        frames = []
-                        for ma in df_cd_theo_vattu_chi_tiet['Mã Nguyên Vật Liệu'].unique():
-                            frames.append(df_parent_rows.loc[[ma]].reset_index()[TAB4_COLS])
-                            frames.append(df_cd_theo_vattu_chi_tiet[df_cd_theo_vattu_chi_tiet['Mã Nguyên Vật Liệu'] == ma])
-                        df_cd_theo_vattu = pd.concat(frames, ignore_index=True)
-
-                        tab_cd1, tab_cd2, tab_cd3, tab_cd4, tab_cd5 = st.tabs([
-                            "📊 Tổng Hợp Vật Tư", "📋 Phân Bổ Chi Tiết", "✅ Kế Hoạch Sản Xuất", "🧪 Vật Tư → Lệnh Sản Xuất",
-                            "🏭 Thiếu Hàng & NCC"
-                        ])
-
-                        with tab_cd1:
-                            st.markdown("### 📊 Tổng Hợp Nhu Cầu Vật Tư")
-                            show_filterable_table(
-                                df_cd_tong_hop, key="grid_cd1",
-                                numeric_cols=['Tổng Tồn Kho Gốc', 'Tổng Nhu Cầu Sản Xuất', 'Cân đối kho (Thiếu hụt / Dự trữ)', 'Số lượng mua'],
-                                negative_cols=['Cân đối kho (Thiếu hụt / Dự trữ)'],
-                                checklist_cols=['Mã NVL', 'Tên Nguyên Vật Liệu'],
-                            )
-
-                        with tab_cd2:
-                            st.markdown("### 📋 Phân Bổ Chi Tiết Theo Vật Tư × Lệnh")
-                            st.markdown("Nền đỏ = Lệnh đơn hàng thật (không phải T-). Cột **Ngày về** ưu tiên lấy theo file đã tải ở mục Ngày về Vật tư Thiếu phía trên (nếu có); nếu vật tư đó chưa có trong file tải lên thì lấy theo đúng ngày về/ghi chú công ty đã ghi sẵn trong file báo cáo.")
-                            show_filterable_table(
-                                df_cd_display, key="grid_cd2",
-                                numeric_cols=['Số lượng LSX', 'Đã xuất', 'Tổng nhu cầu', 'Tổng tồn kho thực tế', 'Tồn kho phân bổ', 'Thiếu hụt đơn lẻ (Số âm)', 'Số lượng mua'],
-                                negative_cols=['Thiếu hụt đơn lẻ (Số âm)'],
-                                shortfall_target_col='Tồn kho phân bổ', shortfall_ref_col='Thiếu hụt đơn lẻ (Số âm)',
-                                row_style_js=ROW_STYLE_PRIORITY1_CD_JS,
-                                checklist_cols=['Lệnh sản xuất', 'Mã Nguyên Vật Liệu'],
-                            )
-
-                        with tab_cd3:
-                            st.markdown("### ✅ Lệnh Đủ 100% Vật Tư")
-                            st.markdown("Các cột **Ngày về** lấy theo ngày về **muộn nhất** trong số các vật tư đang thiếu của từng loại: "
-                                        "Nguyên liệu (mã đầu 2,3), Bao bì cấp 1 (mã đầu 4), Bao bì cấp 2 (mã đầu 5).")
-                            if not ngay_ve_map_combined:
-                                st.info("💡 Chưa có Ngày về nào (cả file tải lên lẫn trong báo cáo gốc) nên các cột ngày về đang hiển thị '—'.")
-                            elif missing_ngay_ve_codes_cd:
-                                st.warning(f"⚠️ Còn {len(missing_ngay_ve_codes_cd)} mã vật tư đang thiếu nhưng chưa có ngày về trong file đã tải: "
-                                           f"{', '.join(missing_ngay_ve_codes_cd[:20])}{' ...' if len(missing_ngay_ve_codes_cd) > 20 else ''}")
-                            st.caption("Cột **Số lượng đơn hàng** lấy từ số ghi trong tên Lệnh sản xuất (vd \"...3000 lô...\" -> 3000); "
-                                       "để trống nếu không tách được số lượng từ tên. **Số lượng có thể làm được** = Số lượng đơn hàng "
-                                       "x tỷ lệ đáp ứng của vật tư khan hiếm nhất (nút thắt cổ chai) trong số vật tư lệnh đó cần.")
-                            show_filterable_table(
-                                df_san_xuat_cd, key="grid_cd3",
-                                numeric_cols=['Số lượng đơn hàng', 'Số lượng có thể làm được'],
-                                row_style_js=ROW_STYLE_PRIORITY1_CD_JS,
-                                checklist_cols=['Lệnh sản xuất'],
-                            )
-
-                        with tab_cd4:
-                            st.markdown("### 🧪 Vật Tư → Lệnh Sản Xuất")
-                            st.markdown("Cùng dữ liệu với sheet Phân Bổ Chi Tiết, chỉ gộp nhóm lại theo TỪNG VẬT TƯ trước. Mỗi vật tư có 1 dòng nền xám "
-                                         "**\"(Tổng tồn kho vật tư)\"** hiện tổng tồn kho ở cột Tồn kho phân bổ, sau đó là các dòng chi tiết theo từng Lệnh sản xuất "
-                                         "sắp xếp theo đúng thứ tự ưu tiên đã phân bổ (nền đỏ = Lệnh đơn hàng thật) để thấy vật tư đó cấp đủ cho lệnh nào, hết hàng từ lệnh nào trở đi.")
-                            show_filterable_table(
-                                df_cd_theo_vattu, key="grid_cd4",
-                                numeric_cols=['Số lượng LSX', 'Đã xuất', 'Tổng nhu cầu', 'Tổng tồn kho thực tế', 'Tồn kho phân bổ', 'Thiếu hụt đơn lẻ (Số âm)', 'Số lượng mua'],
-                                negative_cols=['Thiếu hụt đơn lẻ (Số âm)'],
-                                shortfall_target_col='Tồn kho phân bổ', shortfall_ref_col='Thiếu hụt đơn lẻ (Số âm)',
-                                row_style_js=ROW_STYLE_PRIORITY1_PARENT_CD_JS,
-                                checklist_cols=['Mã Nguyên Vật Liệu', 'Lệnh sản xuất'],
-                            )
-
-                        with tab_cd5:
-                            st.markdown("### 🏭 Vật Tư Thiếu Cho Đơn Hàng Thật (Kèm Nhà Cung Cấp)")
-                            st.markdown("Số lượng thiếu ở đây CHỈ cộng dồn trên các lệnh không phải dự trữ (đơn hàng thật đã được ưu tiên "
-                                         "cấp tồn kho trước dự trữ ở các bảng trên) - phần T- dự trữ dù thiếu cũng không tính vào đây.")
-                            if file_ncc is None:
-                                st.info("💡 Chưa tải file Danh mục NVL - Nhà cung cấp ở mục trên nên cột Mã NCC/Tên NCC đang để trống.")
-                            elif thieu_khong_co_ncc:
-                                st.warning(f"⚠️ Còn {len(thieu_khong_co_ncc)} mã vật tư thiếu nhưng không tìm thấy trong danh mục NCC đã tải: "
-                                           f"{', '.join(thieu_khong_co_ncc[:20])}{' ...' if len(thieu_khong_co_ncc) > 20 else ''}")
-                            show_filterable_table(
-                                df_thieu_don_hang_ncc, key="grid_cd5",
-                                numeric_cols=['Số lượng thiếu (đơn hàng thật)', 'Thành tiền', 'Đơn giá', 'Leadtime'],
-                                checklist_cols=['Mã NVL', 'Mã NCC'],
-                            )
-
-                            st.divider()
-                            with st.container(border=True):
-                                st.markdown("#### 📄 Xuất PO Theo Nhà Cung Cấp")
-                                st.markdown("Tải file **mẫu PO** của công ty lên - hệ thống sẽ tạo 1 file Excel, **mỗi Nhà cung cấp 1 sheet** "
-                                             "đúng theo mẫu, các vật tư thiếu của CÙNG 1 NCC được liệt kê liền kề nhau ngay trong sheet/PO đó.")
-                                file_po_mau = st.file_uploader(
-                                    "Chọn file mẫu PO (.xlsx)", type=['xlsx'], key="po_mau_file"
-                                )
-                                df_co_ncc = df_thieu_don_hang_ncc.dropna(subset=['Mã NCC'])
-                                if file_po_mau is not None:
-                                    if df_co_ncc.empty:
-                                        st.warning("Chưa có vật tư thiếu nào ghép được Nhà cung cấp để xuất PO - hãy tải file Danh mục NVL - NCC ở mục trên trước.")
-                                    else:
-                                        po_buffer, so_po_created = generate_po_workbook(file_po_mau.getvalue(), df_co_ncc)
-                                        st.success(f"🎯 Đã tạo **{so_po_created}** PO (mỗi PO = 1 sheet = 1 Nhà cung cấp).")
-                                        st.download_button(
-                                            label="📥 Tải File PO Theo Nhà Cung Cấp (.xlsx)",
-                                            data=po_buffer.getvalue(),
-                                            file_name="PO_theo_Nha_Cung_Cap.xlsx",
-                                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                            key="download_po"
-                                        )
-
-                        # ===== XUẤT FILE EXCEL 5 SHEET =====
-                        buffer_cd = io.BytesIO()
-                        with pd.ExcelWriter(buffer_cd, engine="openpyxl") as writer:
-                            df_cd_tong_hop.to_excel(writer, sheet_name='Tong_Hop_Nhu_Cau_NVL', index=False)
-                            df_cd_display.to_excel(writer, sheet_name='Phan_bo_cuon_chieu', index=False)
-                            df_san_xuat_cd.to_excel(writer, sheet_name='Ke_Hoach_San_Xuat_Kha_Thi', index=False)
-                            df_cd_theo_vattu.to_excel(writer, sheet_name='Vat_Tu_Den_Lenh_San_Xuat', index=False)
-                            df_thieu_don_hang_ncc.to_excel(writer, sheet_name='Thieu_Don_Hang_That_NCC', index=False)
-
-                        st.download_button(
-                            label="📥 Tải Bảng Kết Quả 5 Sheet Về Excel",
-                            data=buffer_cd.getvalue(),
-                            file_name="Ket_qua_can_doi_vat_tu_LSX.xlsx",
-                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                            key="download_can_doi"
+                        render_can_doi_results(
+                            df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thieu_don_hang_ncc,
+                            ngay_ve_map_combined, missing_ngay_ve_codes_cd, thieu_khong_co_ncc,
+                            file_ncc is not None, so_du_du_cd
                         )
         except Exception as e:
             st.error(f"Có lỗi xảy ra khi xử lý Báo cáo cân đối vật tư: {e}")
+    else:
+        # Chưa tải file ở PHIÊN NÀY - nếu trước đó đã có người khác tải lên và hệ thống lưu lại kết quả (cache dùng
+        # chung), hiển thị luôn kết quả đó thay vì bắt mỗi người phải tự tải lại file mới xem được.
+        _cached_cd = load_can_doi_cache()
+        if _cached_cd is not None:
+            with subtab_result:
+                st.info(
+                    f"📌 Đang xem kết quả do **{_cached_cd['uploaded_by']}** tải lên lúc "
+                    f"{_cached_cd['uploaded_at'].strftime('%H:%M %d/%m/%Y')} (file: *{_cached_cd['source_filename']}*). "
+                    "Muốn cập nhật số liệu mới thì tải file khác ở tab **⚙️ Cấu Hình & Tải File**."
+                )
+                render_can_doi_results(
+                    _cached_cd['df_cd_tong_hop'], _cached_cd['df_cd_display'], _cached_cd['df_san_xuat_cd'],
+                    _cached_cd['df_thieu_don_hang_ncc'], _cached_cd['ngay_ve_map_combined'],
+                    _cached_cd['missing_ngay_ve_codes_cd'], _cached_cd['thieu_khong_co_ncc'],
+                    _cached_cd['has_ncc_file'], _cached_cd['so_du_du_cd']
+                )
 
     st.divider()
 

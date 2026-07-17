@@ -19,3 +19,6 @@ venv/
 
 # Cấu hình cục bộ của công cụ Claude Code, không liên quan tới app
 .claude/
+
+# Kết quả phân bổ lưu tạm trên server để nhiều người xem chung - do app tự tạo lúc chạy, không cần đưa lên GitHub
+shared_cache/
