@@ -84,6 +84,22 @@ st.markdown("""
 }
 .stTabs [data-baseweb="tab-highlight"] { display: none; }
 
+/* Menu điều hướng dạng danh sách dọc trong sidebar (st.sidebar.radio dùng để chọn sheet kết quả) - trông giống
+   cột menu trái trong ảnh mẫu người dùng cung cấp, thay vì nút radio nhỏ mặc định của Streamlit */
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] { gap: 2px; }
+[data-testid="stSidebar"] .stRadio label {
+    padding: 10px 12px;
+    border-radius: 10px;
+    width: 100%;
+    font-weight: 500;
+}
+[data-testid="stSidebar"] .stRadio label:hover { background-color: var(--secondary-background-color, #f3f7fb); }
+[data-testid="stSidebar"] .stRadio label[data-checked="true"] {
+    background-color: var(--brand-blue) !important;
+    color: #ffffff !important;
+}
+[data-testid="stSidebar"] .stRadio label[data-checked="true"] p { color: #ffffff !important; }
+
 /* Card bo tròn cho container/expander có viền (st.container(border=True), st.expander) */
 [data-testid="stVerticalBlockBorderWrapper"], [data-testid="stExpander"] {
     border-radius: 14px !important;
@@ -1165,12 +1181,19 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
         frames.append(df_cd_theo_vattu_chi_tiet[df_cd_theo_vattu_chi_tiet['Mã Nguyên Vật Liệu'] == ma])
     df_cd_theo_vattu = pd.concat(frames, ignore_index=True)
 
-    tab_cd1, tab_cd2, tab_cd3, tab_cd4, tab_cd5 = st.tabs([
+    # ===== ĐIỀU HƯỚNG 5 SHEET KẾT QUẢ QUA THANH DỌC BÊN TRÁI (sidebar) thay vì hàng tab ngang, theo mẫu -----
+    CD_SHEET_OPTIONS = [
         "📊 Tổng Hợp Vật Tư", "📋 Phân Bổ Chi Tiết", "✅ Kế Hoạch Sản Xuất", "🧪 Vật Tư → Lệnh Sản Xuất",
         "🏭 Thiếu Hàng & NCC"
-    ])
+    ]
+    with st.sidebar:
+        st.divider()
+        st.caption("📑 CÁC SHEET KẾT QUẢ")
+        cd_sheet_selected = st.radio(
+            "Chọn sheet kết quả", CD_SHEET_OPTIONS, label_visibility="collapsed", key="cd_sheet_nav"
+        )
 
-    with tab_cd1:
+    if cd_sheet_selected == "📊 Tổng Hợp Vật Tư":
         st.markdown("### 📊 Tổng Hợp Nhu Cầu Vật Tư")
         show_filterable_table(
             df_cd_tong_hop, key="grid_cd1",
@@ -1179,7 +1202,7 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
             checklist_cols=['Mã NVL', 'Tên Nguyên Vật Liệu'],
         )
 
-    with tab_cd2:
+    elif cd_sheet_selected == "📋 Phân Bổ Chi Tiết":
         st.markdown("### 📋 Phân Bổ Chi Tiết Theo Vật Tư × Lệnh")
         st.markdown("Nền đỏ = Lệnh đơn hàng thật (không phải T-). Cột **Ngày về** ưu tiên lấy theo file đã tải ở mục Ngày về Vật tư Thiếu phía trên (nếu có); nếu vật tư đó chưa có trong file tải lên thì lấy theo đúng ngày về/ghi chú công ty đã ghi sẵn trong file báo cáo.")
         show_filterable_table(
@@ -1191,7 +1214,7 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
             checklist_cols=['Lệnh sản xuất', 'Mã Nguyên Vật Liệu'],
         )
 
-    with tab_cd3:
+    elif cd_sheet_selected == "✅ Kế Hoạch Sản Xuất":
         with st.expander("ℹ️ Giải thích cột & cảnh báo dữ liệu", expanded=False):
             st.markdown("Các cột **Ngày về** lấy theo ngày về **muộn nhất** trong số các vật tư đang thiếu của từng loại: "
                         "Nguyên liệu (mã đầu 2,3), Bao bì cấp 1 (mã đầu 4), Bao bì cấp 2 (mã đầu 5).")
@@ -1210,7 +1233,7 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
             checklist_cols=['Lệnh sản xuất'],
         )
 
-    with tab_cd4:
+    elif cd_sheet_selected == "🧪 Vật Tư → Lệnh Sản Xuất":
         st.markdown("### 🧪 Vật Tư → Lệnh Sản Xuất")
         st.markdown("Cùng dữ liệu với sheet Phân Bổ Chi Tiết, chỉ gộp nhóm lại theo TỪNG VẬT TƯ trước. Mỗi vật tư có 1 dòng nền xám "
                      "**\"(Tổng tồn kho vật tư)\"** hiện tổng tồn kho ở cột Tồn kho phân bổ, sau đó là các dòng chi tiết theo từng Lệnh sản xuất "
@@ -1224,7 +1247,7 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
             checklist_cols=['Mã Nguyên Vật Liệu', 'Lệnh sản xuất'],
         )
 
-    with tab_cd5:
+    elif cd_sheet_selected == "🏭 Thiếu Hàng & NCC":
         st.markdown("### 🏭 Vật Tư Thiếu Cho Đơn Hàng Thật (Kèm Nhà Cung Cấp)")
         st.markdown("Số lượng thiếu ở đây CHỈ cộng dồn trên các lệnh không phải dự trữ (đơn hàng thật đã được ưu tiên "
                      "cấp tồn kho trước dự trữ ở các bảng trên) - phần T- dự trữ dù thiếu cũng không tính vào đây.")
