@@ -46,17 +46,13 @@ IS_ADMIN = USER_ROLES.get(st.session_state.get('username'), 'viewer') == 'admin'
 st.session_state['is_admin'] = IS_ADMIN
 
 with st.sidebar:
-    st.markdown("""
-    <div style="background: linear-gradient(90deg, #2563eb, #1d4ed8); padding: 14px 16px; border-radius: 12px;
-                margin-bottom: 14px;">
-        <div style="color: #ffffff; font-size: 18px; font-weight: 700;">📦 Phân Bổ NVL &amp; KHSX</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-# Tên đăng nhập đặt ở GÓC PHẢI TRÊN CÙNG của nội dung chính (không phải sidebar) - theo đúng vị trí trong ảnh mẫu
-# người dùng cung cấp. Nút "Đăng xuất" ẩn trong 1 popover - chỉ hiện ra khi bấm vào tên đăng nhập, đỡ chiếm chỗ.
-_col_spacer, _col_user = st.columns([5, 1.3])
-with _col_user:
+    st.markdown(
+        "<div style='color: #ffffff; font-size: 19px; font-weight: 700; padding: 4px 0 10px 0;'>"
+        "📦 Phân Bổ NVL &amp; KHSX</div>",
+        unsafe_allow_html=True
+    )
+    # Tên đăng nhập đặt ngay đầu sidebar (dưới logo) - nút "Đăng xuất" ẩn trong 1 popover, chỉ hiện khi bấm vào
+    # tên đăng nhập, đỡ chiếm chỗ.
     with st.popover(f"👤 {st.session_state['name']}", use_container_width=True):
         authenticator.logout("🚪 Đăng xuất", "main")
 
@@ -106,7 +102,23 @@ div[data-testid="stPopover"] { margin-bottom: -8px; }
 }
 .stTabs [data-baseweb="tab-highlight"] { display: none; }
 
-/* Menu điều hướng dạng danh sách dọc trong sidebar (st.sidebar.radio dùng để chọn sheet kết quả) - trông giống
+/* Toàn bộ sidebar tô nền xanh đậm (giống cột menu trái trong ảnh mẫu), chữ trắng để đọc được trên nền đậm.
+   Chỉ áp màu trắng cho các đoạn chữ hiển thị (markdown/caption), KHÔNG áp bừa lên mọi thẻ - tránh làm chữ bên
+   trong nút bấm (vốn có nền riêng màu sáng) bị chìm mất vì trùng màu nền của chính nút đó. */
+[data-testid="stSidebar"] { background-color: var(--brand-blue-dark); }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p,
+[data-testid="stSidebar"] hr { color: #ffffff; }
+[data-testid="stSidebar"] hr { border-color: rgba(255,255,255,0.25); }
+
+/* Nút bấm tên đăng nhập (st.popover) trong sidebar - nền kính mờ trắng nhạt, chữ trắng, hợp nền xanh đậm */
+[data-testid="stSidebar"] div[data-testid="stPopover"] button {
+    background-color: rgba(255,255,255,0.14) !important;
+    border-color: rgba(255,255,255,0.3) !important;
+}
+[data-testid="stSidebar"] div[data-testid="stPopover"] button p { color: #ffffff !important; }
+
+/* Menu điều hướng dạng danh sách dọc trong sidebar (st.sidebar.radio dùng để chọn khu vực/sheet) - trông giống
    cột menu trái trong ảnh mẫu người dùng cung cấp, thay vì nút radio nhỏ mặc định của Streamlit */
 [data-testid="stSidebar"] .stRadio [role="radiogroup"] { gap: 4px; }
 [data-testid="stSidebar"] .stRadio label {
@@ -116,15 +128,16 @@ div[data-testid="stPopover"] { margin-bottom: -8px; }
     font-weight: 500;
     border: 1px solid transparent;
 }
-[data-testid="stSidebar"] .stRadio label:hover { background-color: var(--secondary-background-color, #f3f7fb); }
+[data-testid="stSidebar"] .stRadio label div[data-testid="stMarkdownContainer"] p { color: #ffffff; }
+[data-testid="stSidebar"] .stRadio label:hover { background-color: rgba(255,255,255,0.12); }
 /* :has(input:checked) đọc thẳng trạng thái chọn của thẻ <input type="radio"> gốc - đáng tin cậy hơn dò theo
    thuộc tính data-* riêng của Streamlit (có thể đổi tên giữa các bản), giống cách chọn CSS chuẩn của trình duyệt */
 [data-testid="stSidebar"] .stRadio label:has(input:checked) {
-    background-color: var(--brand-blue) !important;
-    border-color: var(--brand-blue) !important;
+    background-color: #ffffff !important;
+    border-color: #ffffff !important;
 }
 [data-testid="stSidebar"] .stRadio label:has(input:checked) div[data-testid="stMarkdownContainer"] p {
-    color: #ffffff !important;
+    color: var(--brand-blue-dark) !important;
     font-weight: 700;
 }
 
@@ -1001,7 +1014,6 @@ MAIN_SECTION_A = "📁 Tải 3 File Riêng (BOM / Đơn hàng / Tồn kho)"
 MAIN_SECTION_B = "📊 Báo Cáo Cân Đối Vật Tư"
 with st.sidebar:
     st.divider()
-    st.caption("📂 KHU VỰC CHÍNH")
     main_section = st.radio(
         "Khu vực chính", [MAIN_SECTION_A, MAIN_SECTION_B], label_visibility="collapsed", key="main_section_nav"
     )
