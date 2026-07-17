@@ -52,8 +52,16 @@ with st.sidebar:
         <div style="color: #ffffff; font-size: 18px; font-weight: 700;">📦 Phân Bổ NVL &amp; KHSX</div>
     </div>
     """, unsafe_allow_html=True)
-    st.write(f"👤 Xin chào **{st.session_state['name']}**")
-    authenticator.logout("🚪 Đăng xuất", "sidebar")
+
+# Tên đăng nhập/nút đăng xuất đặt ở GÓC PHẢI TRÊN CÙNG của nội dung chính (không phải sidebar) - theo đúng vị trí
+# trong ảnh mẫu người dùng cung cấp (badge người dùng nằm góc trên bên phải trang, cạnh nút "Quay lại").
+_col_spacer, _col_user = st.columns([5, 1.3])
+with _col_user:
+    st.markdown(
+        f"<div style='text-align:right; font-size: 14px;'>👤 <b>{st.session_state['name']}</b></div>",
+        unsafe_allow_html=True
+    )
+    authenticator.logout("🚪 Đăng xuất", "main")
 
 # --- GIAO DIỆN KIỂU DASHBOARD (card bo tròn, tab dạng pill, khung tải file bo tròn) - theo ảnh mẫu người dùng cung cấp ---
 st.markdown("""
@@ -92,19 +100,25 @@ st.markdown("""
 
 /* Menu điều hướng dạng danh sách dọc trong sidebar (st.sidebar.radio dùng để chọn sheet kết quả) - trông giống
    cột menu trái trong ảnh mẫu người dùng cung cấp, thay vì nút radio nhỏ mặc định của Streamlit */
-[data-testid="stSidebar"] .stRadio [role="radiogroup"] { gap: 2px; }
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] { gap: 4px; }
 [data-testid="stSidebar"] .stRadio label {
     padding: 10px 12px;
     border-radius: 10px;
     width: 100%;
     font-weight: 500;
+    border: 1px solid transparent;
 }
 [data-testid="stSidebar"] .stRadio label:hover { background-color: var(--secondary-background-color, #f3f7fb); }
-[data-testid="stSidebar"] .stRadio label[data-checked="true"] {
+/* :has(input:checked) đọc thẳng trạng thái chọn của thẻ <input type="radio"> gốc - đáng tin cậy hơn dò theo
+   thuộc tính data-* riêng của Streamlit (có thể đổi tên giữa các bản), giống cách chọn CSS chuẩn của trình duyệt */
+[data-testid="stSidebar"] .stRadio label:has(input:checked) {
     background-color: var(--brand-blue) !important;
-    color: #ffffff !important;
+    border-color: var(--brand-blue) !important;
 }
-[data-testid="stSidebar"] .stRadio label[data-checked="true"] p { color: #ffffff !important; }
+[data-testid="stSidebar"] .stRadio label:has(input:checked) div[data-testid="stMarkdownContainer"] p {
+    color: #ffffff !important;
+    font-weight: 700;
+}
 
 /* Card bo tròn cho container/expander có viền (st.container(border=True), st.expander) */
 [data-testid="stVerticalBlockBorderWrapper"], [data-testid="stExpander"] {
