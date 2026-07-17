@@ -53,15 +53,12 @@ with st.sidebar:
     </div>
     """, unsafe_allow_html=True)
 
-# Tên đăng nhập/nút đăng xuất đặt ở GÓC PHẢI TRÊN CÙNG của nội dung chính (không phải sidebar) - theo đúng vị trí
-# trong ảnh mẫu người dùng cung cấp (badge người dùng nằm góc trên bên phải trang, cạnh nút "Quay lại").
+# Tên đăng nhập đặt ở GÓC PHẢI TRÊN CÙNG của nội dung chính (không phải sidebar) - theo đúng vị trí trong ảnh mẫu
+# người dùng cung cấp. Nút "Đăng xuất" ẩn trong 1 popover - chỉ hiện ra khi bấm vào tên đăng nhập, đỡ chiếm chỗ.
 _col_spacer, _col_user = st.columns([5, 1.3])
 with _col_user:
-    st.markdown(
-        f"<div style='text-align:right; font-size: 14px;'>👤 <b>{st.session_state['name']}</b></div>",
-        unsafe_allow_html=True
-    )
-    authenticator.logout("🚪 Đăng xuất", "main")
+    with st.popover(f"👤 {st.session_state['name']}", use_container_width=True):
+        authenticator.logout("🚪 Đăng xuất", "main")
 
 # --- GIAO DIỆN KIỂU DASHBOARD (card bo tròn, tab dạng pill, khung tải file bo tròn) - theo ảnh mẫu người dùng cung cấp ---
 st.markdown("""
@@ -78,6 +75,10 @@ st.markdown("""
 [data-testid="stAppViewContainer"] > .main {
     background-color: #f5f7fa;
 }
+
+/* Giảm khoảng trắng mặc định (khá lớn) phía trên cùng trang, để tiêu đề/tên đăng nhập nằm gần thanh công cụ
+   (Share/GitHub...) của Streamlit Cloud hơn thay vì cách xa 1 khoảng lớn như mặc định */
+.main .block-container { padding-top: 2rem; }
 
 /* Tab dạng pill bo tròn giống thanh menu trong ảnh mẫu */
 .stTabs [data-baseweb="tab-list"] {
