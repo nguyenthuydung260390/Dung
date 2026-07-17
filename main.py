@@ -1174,8 +1174,7 @@ def load_can_doi_cache():
 
 
 def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thieu_don_hang_ncc,
-                            ngay_ve_map_combined, missing_ngay_ve_codes_cd, thieu_khong_co_ncc,
-                            has_ncc_file, so_du_du_cd):
+                            thieu_khong_co_ncc, has_ncc_file, so_du_du_cd):
     """Vẽ 5 tab kết quả + nút xuất Excel/PO - dùng chung cho cả luồng vừa tính xong và luồng xem lại kết quả đã lưu (cache)."""
     # ===== HIỂN THỊ 5 TAB (bôi màu qua AgGrid getRowStyle/cellStyle - xem show_filterable_table) =====
     # ===== TAB 4 - "Vật Tư -> Lệnh Sản Xuất" (giống Tab 2 nhưng gộp nhóm theo TỪNG VẬT TƯ trước, để
@@ -1238,17 +1237,6 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
         )
 
     with tab_cd3:
-        with st.expander("ℹ️ Giải thích cột & cảnh báo dữ liệu", expanded=False):
-            st.markdown("Các cột **Ngày về** lấy theo ngày về **muộn nhất** trong số các vật tư đang thiếu của từng loại: "
-                        "Nguyên liệu (mã đầu 2,3), Bao bì cấp 1 (mã đầu 4), Bao bì cấp 2 (mã đầu 5).")
-            if not ngay_ve_map_combined:
-                st.info("💡 Chưa có Ngày về nào (cả file tải lên lẫn trong báo cáo gốc) nên các cột ngày về đang hiển thị '—'.")
-            elif missing_ngay_ve_codes_cd:
-                st.warning(f"⚠️ Còn {len(missing_ngay_ve_codes_cd)} mã vật tư đang thiếu nhưng chưa có ngày về trong file đã tải: "
-                           f"{', '.join(missing_ngay_ve_codes_cd[:20])}{' ...' if len(missing_ngay_ve_codes_cd) > 20 else ''}")
-            st.caption("Cột **Số lượng đơn hàng** lấy từ số ghi trong tên Lệnh sản xuất (vd \"...3000 lô...\" -> 3000); "
-                       "để trống nếu không tách được số lượng từ tên. **Số lượng có thể làm được** = Số lượng đơn hàng "
-                       "x tỷ lệ đáp ứng của vật tư khan hiếm nhất (nút thắt cổ chai) trong số vật tư lệnh đó cần.")
         show_filterable_table(
             df_san_xuat_cd, key="grid_cd3",
             numeric_cols=['Số lượng đơn hàng', 'Số lượng có thể làm được'],
@@ -1824,13 +1812,9 @@ if main_section == MAIN_SECTION_B:
                     other_cols = [c for c in df_san_xuat_cd.columns if c not in NGAY_VE_COLS]
                     df_san_xuat_cd = df_san_xuat_cd[other_cols + NGAY_VE_COLS]
 
-                    missing_ngay_ve_codes_cd = sort_codes_by_category(set(df_cd_nvl_lsx['KEY_NVL']) - set(ngay_ve_map_combined.keys()))
-
                     save_can_doi_cache({
                         'df_cd_tong_hop': df_cd_tong_hop, 'df_cd_display': df_cd_display,
                         'df_san_xuat_cd': df_san_xuat_cd, 'df_thieu_don_hang_ncc': df_thieu_don_hang_ncc,
-                        'ngay_ve_map_combined': ngay_ve_map_combined,
-                        'missing_ngay_ve_codes_cd': missing_ngay_ve_codes_cd,
                         'thieu_khong_co_ncc': thieu_khong_co_ncc,
                         'has_ncc_file': file_ncc is not None, 'so_du_du_cd': so_du_du_cd,
                         'uploaded_by': st.session_state.get('name', 'Không rõ'),
@@ -1840,8 +1824,7 @@ if main_section == MAIN_SECTION_B:
                     with subtab_result:
                         render_can_doi_results(
                             df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thieu_don_hang_ncc,
-                            ngay_ve_map_combined, missing_ngay_ve_codes_cd, thieu_khong_co_ncc,
-                            file_ncc is not None, so_du_du_cd
+                            thieu_khong_co_ncc, file_ncc is not None, so_du_du_cd
                         )
         except Exception as e:
             st.error(f"Có lỗi xảy ra khi xử lý Báo cáo cân đối vật tư: {e}")
@@ -1853,8 +1836,7 @@ if main_section == MAIN_SECTION_B:
             with subtab_result:
                 render_can_doi_results(
                     _cached_cd['df_cd_tong_hop'], _cached_cd['df_cd_display'], _cached_cd['df_san_xuat_cd'],
-                    _cached_cd['df_thieu_don_hang_ncc'], _cached_cd['ngay_ve_map_combined'],
-                    _cached_cd['missing_ngay_ve_codes_cd'], _cached_cd['thieu_khong_co_ncc'],
+                    _cached_cd['df_thieu_don_hang_ncc'], _cached_cd['thieu_khong_co_ncc'],
                     _cached_cd['has_ncc_file'], _cached_cd['so_du_du_cd']
                 )
 
