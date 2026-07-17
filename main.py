@@ -1178,15 +1178,6 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
                             has_ncc_file, so_du_du_cd):
     """Vẽ 5 tab kết quả + nút xuất Excel/PO - dùng chung cho cả luồng vừa tính xong và luồng xem lại kết quả đã lưu (cache)."""
     # ===== HIỂN THỊ 5 TAB (bôi màu qua AgGrid getRowStyle/cellStyle - xem show_filterable_table) =====
-    tong_so_lenh_cd = len(df_san_xuat_cd)
-    ty_le_hoan_thanh_cd = (so_du_du_cd / tong_so_lenh_cd * 100) if tong_so_lenh_cd else 0
-    with st.expander(f"📊 Tổng Quan: {so_du_du_cd}/{tong_so_lenh_cd} lệnh đủ 100% vật tư ({ty_le_hoan_thanh_cd:.0f}%)", expanded=False):
-        kpi1, kpi2, kpi3, kpi4 = st.columns(4)
-        kpi1.metric("Tổng số lệnh", f"{tong_so_lenh_cd:,}")
-        kpi2.metric("Đủ 100% vật tư", f"{so_du_du_cd:,}")
-        kpi3.metric("Còn thiếu", f"{tong_so_lenh_cd - so_du_du_cd:,}")
-        kpi4.metric("Tỷ lệ hoàn thành", f"{ty_le_hoan_thanh_cd:.0f}%")
-
     # ===== TAB 4 - "Vật Tư -> Lệnh Sản Xuất" (giống Tab 2 nhưng gộp nhóm theo TỪNG VẬT TƯ trước, để
     # xem 1 vật tư đang được rót cho những lệnh nào, theo đúng thứ tự ưu tiên đã phân bổ) =====
     TAB4_COLS = [
@@ -1860,11 +1851,6 @@ if main_section == MAIN_SECTION_B:
         _cached_cd = load_can_doi_cache()
         if _cached_cd is not None:
             with subtab_result:
-                st.info(
-                    f"📌 Đang xem kết quả do **{_cached_cd['uploaded_by']}** tải lên lúc "
-                    f"{_cached_cd['uploaded_at'].strftime('%H:%M %d/%m/%Y')} (file: *{_cached_cd['source_filename']}*). "
-                    "Muốn cập nhật số liệu mới thì tải file khác ở tab **📤 Upload**."
-                )
                 render_can_doi_results(
                     _cached_cd['df_cd_tong_hop'], _cached_cd['df_cd_display'], _cached_cd['df_san_xuat_cd'],
                     _cached_cd['df_thieu_don_hang_ncc'], _cached_cd['ngay_ve_map_combined'],
