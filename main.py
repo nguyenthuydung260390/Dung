@@ -559,6 +559,12 @@ def classify_nvl_type(ma_nvl):
         return 'Ngày về bao bì cấp 2'
     return None
 
+# --- SẮP XẾP DANH SÁCH MÃ VẬT TƯ THEO ĐÚNG NHÓM: NGUYÊN LIỆU TRƯỚC, RỒI BAO BÌ CẤP 1, RỒI BAO BÌ CẤP 2 ---
+_NGAY_VE_CATEGORY_RANK = {'Ngày về nguyên liệu': 0, 'Ngày về bao bì cấp 1': 1, 'Ngày về bao bì cấp 2': 2}
+
+def sort_codes_by_category(codes):
+    return sorted(codes, key=lambda ma: (_NGAY_VE_CATEGORY_RANK.get(classify_nvl_type(ma), 3), str(ma)))
+
 # --- DUNG SAI RIÊNG CHO BAO BÌ CẤP 2: hụt trong phạm vi 2% nhu cầu vẫn coi là ĐỦ (không tính thiếu) ---
 # Theo yêu cầu người dùng: bao bì cấp 2 (mã đầu '5') sai số đóng gói nhỏ (<=2%) không nên chặn cả lệnh/sản phẩm.
 BBC2_SHORTAGE_TOLERANCE = 0.02
@@ -1186,17 +1192,17 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
         )
 
     with tab_cd3:
-        st.markdown("### ✅ Lệnh Đủ 100% Vật Tư")
-        st.markdown("Các cột **Ngày về** lấy theo ngày về **muộn nhất** trong số các vật tư đang thiếu của từng loại: "
-                    "Nguyên liệu (mã đầu 2,3), Bao bì cấp 1 (mã đầu 4), Bao bì cấp 2 (mã đầu 5).")
-        if not ngay_ve_map_combined:
-            st.info("💡 Chưa có Ngày về nào (cả file tải lên lẫn trong báo cáo gốc) nên các cột ngày về đang hiển thị '—'.")
-        elif missing_ngay_ve_codes_cd:
-            st.warning(f"⚠️ Còn {len(missing_ngay_ve_codes_cd)} mã vật tư đang thiếu nhưng chưa có ngày về trong file đã tải: "
-                       f"{', '.join(missing_ngay_ve_codes_cd[:20])}{' ...' if len(missing_ngay_ve_codes_cd) > 20 else ''}")
-        st.caption("Cột **Số lượng đơn hàng** lấy từ số ghi trong tên Lệnh sản xuất (vd \"...3000 lô...\" -> 3000); "
-                   "để trống nếu không tách được số lượng từ tên. **Số lượng có thể làm được** = Số lượng đơn hàng "
-                   "x tỷ lệ đáp ứng của vật tư khan hiếm nhất (nút thắt cổ chai) trong số vật tư lệnh đó cần.")
+        with st.expander("ℹ️ Giải thích cột & cảnh báo dữ liệu", expanded=False):
+            st.markdown("Các cột **Ngày về** lấy theo ngày về **muộn nhất** trong số các vật tư đang thiếu của từng loại: "
+                        "Nguyên liệu (mã đầu 2,3), Bao bì cấp 1 (mã đầu 4), Bao bì cấp 2 (mã đầu 5).")
+            if not ngay_ve_map_combined:
+                st.info("💡 Chưa có Ngày về nào (cả file tải lên lẫn trong báo cáo gốc) nên các cột ngày về đang hiển thị '—'.")
+            elif missing_ngay_ve_codes_cd:
+                st.warning(f"⚠️ Còn {len(missing_ngay_ve_codes_cd)} mã vật tư đang thiếu nhưng chưa có ngày về trong file đã tải: "
+                           f"{', '.join(missing_ngay_ve_codes_cd[:20])}{' ...' if len(missing_ngay_ve_codes_cd) > 20 else ''}")
+            st.caption("Cột **Số lượng đơn hàng** lấy từ số ghi trong tên Lệnh sản xuất (vd \"...3000 lô...\" -> 3000); "
+                       "để trống nếu không tách được số lượng từ tên. **Số lượng có thể làm được** = Số lượng đơn hàng "
+                       "x tỷ lệ đáp ứng của vật tư khan hiếm nhất (nút thắt cổ chai) trong số vật tư lệnh đó cần.")
         show_filterable_table(
             df_san_xuat_cd, key="grid_cd3",
             numeric_cols=['Số lượng đơn hàng', 'Số lượng có thể làm được'],
@@ -1767,7 +1773,7 @@ with tab_b:
                     other_cols = [c for c in df_san_xuat_cd.columns if c not in NGAY_VE_COLS]
                     df_san_xuat_cd = df_san_xuat_cd[other_cols + NGAY_VE_COLS]
 
-                    missing_ngay_ve_codes_cd = sorted(set(df_cd_nvl_lsx['KEY_NVL']) - set(ngay_ve_map_combined.keys()))
+                    missing_ngay_ve_codes_cd = sort_codes_by_category(set(df_cd_nvl_lsx['KEY_NVL']) - set(ngay_ve_map_combined.keys()))
 
                     save_can_doi_cache({
                         'df_cd_tong_hop': df_cd_tong_hop, 'df_cd_display': df_cd_display,
@@ -2196,7 +2202,7 @@ with tab_a:
                     )
 
                 # Cảnh báo các mã NVL đang thiếu nhưng chưa có ngày về trong file đã tải lên
-                missing_ngay_ve_codes = sorted(set(df_bom_thieu['KEY_NVL']) - set(ngay_ve_map.keys()))
+                missing_ngay_ve_codes = sort_codes_by_category(set(df_bom_thieu['KEY_NVL']) - set(ngay_ve_map.keys()))
 
                 with tab3:
                     st.markdown("### ✅ Kế hoạch Sản xuất Khả thi")
