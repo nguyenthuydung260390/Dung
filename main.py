@@ -976,10 +976,18 @@ def smart_detect_columns(df, role_specs, file_label, column_detection_log):
     return result
 
 
-# ----------------- 2 TAB LỚN: TÁCH RIÊNG "TẢI 3 FILE" VÀ "BÁO CÁO CÂN ĐỐI VẬT TƯ" ĐỂ KHÔNG CUỘN DÀI -----------------
-tab_a, tab_b = st.tabs(["📁 Tải 3 File Riêng (BOM / Đơn hàng / Tồn kho)", "📊 Báo Cáo Cân Đối Vật Tư"])
+# ----------------- 2 KHU VỰC CHÍNH: TÁCH RIÊNG "TẢI 3 FILE" VÀ "BÁO CÁO CÂN ĐỐI VẬT TƯ", ĐIỀU HƯỚNG QUA MENU
+# DỌC BÊN TRÁI (sidebar, tô màu xanh) thay vì tab ngang - theo ảnh mẫu người dùng cung cấp -----------------
+MAIN_SECTION_A = "📁 Tải 3 File Riêng (BOM / Đơn hàng / Tồn kho)"
+MAIN_SECTION_B = "📊 Báo Cáo Cân Đối Vật Tư"
+with st.sidebar:
+    st.divider()
+    st.caption("📂 KHU VỰC CHÍNH")
+    main_section = st.radio(
+        "Khu vực chính", [MAIN_SECTION_A, MAIN_SECTION_B], label_visibility="collapsed", key="main_section_nav"
+    )
 
-with tab_a:
+if main_section == MAIN_SECTION_A:
     # ----------------- GIAO DIỆN TẢI FILE ĐẦU VÀO (dạng thẻ: tiêu đề + khung tải + dòng trạng thái) -----------------
     # Bỏ tiêu đề "1. Tải dữ liệu đầu vào" to (đã có tên tab "📁 Tải 3 File Riêng..." rồi, lặp lại thừa).
     # Chỉ chủ tài khoản (role "admin" trong Secrets) mới được tải/đổi file - người được share (role "viewer") chỉ xem.
@@ -1181,19 +1189,12 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
         frames.append(df_cd_theo_vattu_chi_tiet[df_cd_theo_vattu_chi_tiet['Mã Nguyên Vật Liệu'] == ma])
     df_cd_theo_vattu = pd.concat(frames, ignore_index=True)
 
-    # ===== ĐIỀU HƯỚNG 5 SHEET KẾT QUẢ QUA THANH DỌC BÊN TRÁI (sidebar) thay vì hàng tab ngang, theo mẫu -----
-    CD_SHEET_OPTIONS = [
+    tab_cd1, tab_cd2, tab_cd3, tab_cd4, tab_cd5 = st.tabs([
         "📊 Tổng Hợp Vật Tư", "📋 Phân Bổ Chi Tiết", "✅ Kế Hoạch Sản Xuất", "🧪 Vật Tư → Lệnh Sản Xuất",
         "🏭 Thiếu Hàng & NCC"
-    ]
-    with st.sidebar:
-        st.divider()
-        st.caption("📑 CÁC SHEET KẾT QUẢ")
-        cd_sheet_selected = st.radio(
-            "Chọn sheet kết quả", CD_SHEET_OPTIONS, label_visibility="collapsed", key="cd_sheet_nav"
-        )
+    ])
 
-    if cd_sheet_selected == "📊 Tổng Hợp Vật Tư":
+    with tab_cd1:
         st.markdown("### 📊 Tổng Hợp Nhu Cầu Vật Tư")
         show_filterable_table(
             df_cd_tong_hop, key="grid_cd1",
@@ -1202,7 +1203,7 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
             checklist_cols=['Mã NVL', 'Tên Nguyên Vật Liệu'],
         )
 
-    elif cd_sheet_selected == "📋 Phân Bổ Chi Tiết":
+    with tab_cd2:
         st.markdown("### 📋 Phân Bổ Chi Tiết Theo Vật Tư × Lệnh")
         st.markdown("Nền đỏ = Lệnh đơn hàng thật (không phải T-). Cột **Ngày về** ưu tiên lấy theo file đã tải ở mục Ngày về Vật tư Thiếu phía trên (nếu có); nếu vật tư đó chưa có trong file tải lên thì lấy theo đúng ngày về/ghi chú công ty đã ghi sẵn trong file báo cáo.")
         show_filterable_table(
@@ -1214,7 +1215,7 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
             checklist_cols=['Lệnh sản xuất', 'Mã Nguyên Vật Liệu'],
         )
 
-    elif cd_sheet_selected == "✅ Kế Hoạch Sản Xuất":
+    with tab_cd3:
         with st.expander("ℹ️ Giải thích cột & cảnh báo dữ liệu", expanded=False):
             st.markdown("Các cột **Ngày về** lấy theo ngày về **muộn nhất** trong số các vật tư đang thiếu của từng loại: "
                         "Nguyên liệu (mã đầu 2,3), Bao bì cấp 1 (mã đầu 4), Bao bì cấp 2 (mã đầu 5).")
@@ -1233,7 +1234,7 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
             checklist_cols=['Lệnh sản xuất'],
         )
 
-    elif cd_sheet_selected == "🧪 Vật Tư → Lệnh Sản Xuất":
+    with tab_cd4:
         st.markdown("### 🧪 Vật Tư → Lệnh Sản Xuất")
         st.markdown("Cùng dữ liệu với sheet Phân Bổ Chi Tiết, chỉ gộp nhóm lại theo TỪNG VẬT TƯ trước. Mỗi vật tư có 1 dòng nền xám "
                      "**\"(Tổng tồn kho vật tư)\"** hiện tổng tồn kho ở cột Tồn kho phân bổ, sau đó là các dòng chi tiết theo từng Lệnh sản xuất "
@@ -1247,7 +1248,7 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
             checklist_cols=['Mã Nguyên Vật Liệu', 'Lệnh sản xuất'],
         )
 
-    elif cd_sheet_selected == "🏭 Thiếu Hàng & NCC":
+    with tab_cd5:
         st.markdown("### 🏭 Vật Tư Thiếu Cho Đơn Hàng Thật (Kèm Nhà Cung Cấp)")
         st.markdown("Số lượng thiếu ở đây CHỈ cộng dồn trên các lệnh không phải dự trữ (đơn hàng thật đã được ưu tiên "
                      "cấp tồn kho trước dự trữ ở các bảng trên) - phần T- dự trữ dù thiếu cũng không tính vào đây.")
@@ -1309,13 +1310,18 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
 
 
 
-with tab_b:
+if main_section == MAIN_SECTION_B:
     # ----------------- 1B. HOẶC: TẢI BÁO CÁO CÂN ĐỐI VẬT TƯ CHO LỆNH SẢN XUẤT (1 FILE DUY NHẤT) -----------------
     # Bỏ tiêu đề "1B..." to (đã có tên tab "📊 Báo Cáo Cân Đối Vật Tư" rồi, lặp lại thừa) và gói phần mô tả dài
     # vào 1 expander đóng sẵn để trang gọn hơn, chuyên nghiệp hơn - chỉ hiện khu vực tải file ngay từ đầu.
-    # Tách thành 2 tab con: "Cấu Hình & Tải File" (upload, tùy chọn nâng cao) và "Kết Quả Phân Bổ" (5 sheet
-    # kết quả) để phần cấu hình và phần kết quả không nằm chung 1 màn hình, đỡ rối mắt hơn.
-    subtab_config, subtab_result = st.tabs(["⚙️ Cấu Hình & Tải File", "📈 Kết Quả Phân Bổ"])
+    # Tách thành 2 tab con: "Cấu Hình & Tải File" (upload, tùy chọn nâng cao) và "Kết Quả Phân Bổ" (5 sheet kết
+    # quả) để phần cấu hình và phần kết quả không nằm chung 1 màn hình, đỡ rối mắt hơn. GIỮ Ở DẠNG st.tabs() (chứ
+    # không dùng sidebar radio như khu vực chính) vì các ô tải file/tùy chọn nâng cao ở đây phải chạy lại MỖI LẦN
+    # rerun để giữ được giá trị (widget bên trong 1 "if" rẽ nhánh thật sẽ bị "quên" giá trị khi rẽ sang nhánh
+    # khác - khác với st.tabs() luôn chạy đủ nội dung mọi tab, chỉ ẩn/hiện bằng CSS).
+    SUB_SECTION_CONFIG = "⚙️ Cấu Hình & Tải File"
+    SUB_SECTION_RESULT = "📈 Kết Quả Phân Bổ"
+    subtab_config, subtab_result = st.tabs([SUB_SECTION_CONFIG, SUB_SECTION_RESULT])
 
     with subtab_config:
         with st.expander("ℹ️ Cách hoạt động", expanded=False):
@@ -1838,7 +1844,7 @@ with tab_b:
     st.divider()
 
 
-with tab_a:
+if main_section == MAIN_SECTION_A:
     # ----------------- TIÊN HÀNH TÍNH TOÁN (LUỒNG 3 FILE: BOM / ĐƠN HÀNG / TỒN KHO) -----------------
     if file_bom and file_don and file_ton:
         st.success("🎉 Đã nhận đủ 3 file dữ liệu! Đang tiến hành phân bổ tối ưu...")
