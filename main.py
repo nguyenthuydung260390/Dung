@@ -17,8 +17,11 @@ st.set_page_config(page_title="Hệ thống Phân bổ Vật tư & Kế hoạch 
 # khoản/mật khẩu lấy từ st.secrets (.streamlit/secrets.toml khi chạy máy này, hoặc mục Secrets trên Streamlit
 # Cloud khi deploy) - KHÔNG hard-code trong code để không lộ mật khẩu khi đưa code lên GitHub. -----------------
 credentials = {"usernames": {}}
+USER_ROLES = {}
 for _uname, _info in st.secrets["credentials"]["usernames"].items():
     credentials["usernames"][_uname] = {"name": _info["name"], "password": _info["password"]}
+    # Mặc định "viewer" (chỉ xem) nếu không ghi role trong Secrets - tránh vô tình cấp quyền admin cho ai đó.
+    USER_ROLES[_uname] = _info["role"] if "role" in _info else "viewer"
 
 authenticator = stauth.Authenticate(
     credentials,
@@ -39,8 +42,12 @@ elif _auth_status is None:
     st.info("👋 Vui lòng đăng nhập để sử dụng hệ thống.")
     st.stop()
 
+IS_ADMIN = USER_ROLES.get(st.session_state.get('username'), 'viewer') == 'admin'
+st.session_state['is_admin'] = IS_ADMIN
+
 with st.sidebar:
     st.write(f"👤 Xin chào **{st.session_state['name']}**")
+    st.caption("🔑 Chủ tài khoản (được tải/cập nhật file)" if IS_ADMIN else "👁️ Chỉ xem (không tải file được)")
     authenticator.logout("🚪 Đăng xuất", "sidebar")
 
 # --- GIAO DIỆN KIỂU DASHBOARD (card bo tròn, tab dạng pill, khung tải file bo tròn) - theo ảnh mẫu người dùng cung cấp ---
@@ -954,23 +961,28 @@ tab_a, tab_b = st.tabs(["📁 Tải 3 File Riêng (BOM / Đơn hàng / Tồn kho
 with tab_a:
     # ----------------- GIAO DIỆN TẢI FILE ĐẦU VÀO (dạng thẻ: tiêu đề + khung tải + dòng trạng thái) -----------------
     # Bỏ tiêu đề "1. Tải dữ liệu đầu vào" to (đã có tên tab "📁 Tải 3 File Riêng..." rồi, lặp lại thừa).
-    col1, col2, col3 = st.columns(3)
+    # Chỉ chủ tài khoản (role "admin" trong Secrets) mới được tải/đổi file - người được share (role "viewer") chỉ xem.
+    if not IS_ADMIN:
+        st.info("🔒 Tài khoản của bạn chỉ có quyền xem, không tải file được ở đây.")
+        file_bom = file_don = file_ton = None
+    else:
+        col1, col2, col3 = st.columns(3)
 
-    with col1:
-        with st.container(border=True):
-            st.markdown("**📋 Định mức (BOM)**")
-            file_bom = st.file_uploader("Chọn file", type=['csv', 'xlsx'], key="bom", label_visibility="collapsed")
-            st.caption(f"✅ Đang dùng: {file_bom.name}" if file_bom else "⬜ Chưa tải file")
-    with col2:
-        with st.container(border=True):
-            st.markdown("**🧾 Số lượng Đơn đặt hàng**")
-            file_don = st.file_uploader("Chọn file", type=['csv', 'xlsx'], key="don", label_visibility="collapsed")
-            st.caption(f"✅ Đang dùng: {file_don.name}" if file_don else "⬜ Chưa tải file")
-    with col3:
-        with st.container(border=True):
-            st.markdown("**📦 Tồn kho thực tế**")
-            file_ton = st.file_uploader("Chọn file", type=['csv', 'xlsx'], key="ton", label_visibility="collapsed")
-            st.caption(f"✅ Đang dùng: {file_ton.name}" if file_ton else "⬜ Chưa tải file")
+        with col1:
+            with st.container(border=True):
+                st.markdown("**📋 Định mức (BOM)**")
+                file_bom = st.file_uploader("Chọn file", type=['csv', 'xlsx'], key="bom", label_visibility="collapsed")
+                st.caption(f"✅ Đang dùng: {file_bom.name}" if file_bom else "⬜ Chưa tải file")
+        with col2:
+            with st.container(border=True):
+                st.markdown("**🧾 Số lượng Đơn đặt hàng**")
+                file_don = st.file_uploader("Chọn file", type=['csv', 'xlsx'], key="don", label_visibility="collapsed")
+                st.caption(f"✅ Đang dùng: {file_don.name}" if file_don else "⬜ Chưa tải file")
+        with col3:
+            with st.container(border=True):
+                st.markdown("**📦 Tồn kho thực tế**")
+                file_ton = st.file_uploader("Chọn file", type=['csv', 'xlsx'], key="ton", label_visibility="collapsed")
+                st.caption(f"✅ Đang dùng: {file_ton.name}" if file_ton else "⬜ Chưa tải file")
 
 
 # --- NẠP DANH SÁCH MÃ TỪ FILE (dùng chung cho file Ưu tiên HOT và file NVL cần chia theo tỷ lệ) ---
@@ -1225,11 +1237,15 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
         st.divider()
         with st.container(border=True):
             st.markdown("#### 📄 Xuất PO Theo Nhà Cung Cấp")
-            st.markdown("Tải file **mẫu PO** của công ty lên - hệ thống sẽ tạo 1 file Excel, **mỗi Nhà cung cấp 1 sheet** "
-                         "đúng theo mẫu, các vật tư thiếu của CÙNG 1 NCC được liệt kê liền kề nhau ngay trong sheet/PO đó.")
-            file_po_mau = st.file_uploader(
-                "Chọn file mẫu PO (.xlsx)", type=['xlsx'], key="po_mau_file"
-            )
+            if not st.session_state.get('is_admin', False):
+                st.info("🔒 Chỉ chủ tài khoản mới xuất được PO ở đây.")
+                file_po_mau = None
+            else:
+                st.markdown("Tải file **mẫu PO** của công ty lên - hệ thống sẽ tạo 1 file Excel, **mỗi Nhà cung cấp 1 sheet** "
+                             "đúng theo mẫu, các vật tư thiếu của CÙNG 1 NCC được liệt kê liền kề nhau ngay trong sheet/PO đó.")
+                file_po_mau = st.file_uploader(
+                    "Chọn file mẫu PO (.xlsx)", type=['xlsx'], key="po_mau_file"
+                )
             df_co_ncc = df_thieu_don_hang_ncc.dropna(subset=['Mã NCC'])
             if file_po_mau is not None:
                 if df_co_ncc.empty:
@@ -1285,11 +1301,17 @@ with tab_b:
                 "Trong mỗi tầng, ưu tiên cấp đủ 100% cho lệnh cần **ÍT vật tư** nhất trước để **tối đa số lệnh sản xuất được đủ hàng**."
             )
 
-        with st.container(border=True):
-            file_can_doi = st.file_uploader(
-                "📊 Báo cáo Cân đối Vật tư (.xls/.xlsx/.csv)", type=['csv', 'xlsx', 'xls'], key="can_doi_vat_tu"
-            )
-            st.caption(f"✅ Đang dùng: {file_can_doi.name}" if file_can_doi else "⬜ Chưa tải file")
+        # Chỉ chủ tài khoản (role "admin" trong Secrets) mới được tải/đổi file - người được share (role "viewer")
+        # chỉ xem kết quả đã lưu chung (xem nhánh else của "if file_can_doi:" bên dưới).
+        if not IS_ADMIN:
+            st.info("🔒 Tài khoản của bạn chỉ có quyền xem. Kết quả mới nhất do chủ tài khoản tải lên sẽ hiện ở tab **📈 Kết Quả Phân Bổ**.")
+            file_can_doi = None
+        else:
+            with st.container(border=True):
+                file_can_doi = st.file_uploader(
+                    "📊 Báo cáo Cân đối Vật tư (.xls/.xlsx/.csv)", type=['csv', 'xlsx', 'xls'], key="can_doi_vat_tu"
+                )
+                st.caption(f"✅ Đang dùng: {file_can_doi.name}" if file_can_doi else "⬜ Chưa tải file")
 
 
     if file_can_doi:
