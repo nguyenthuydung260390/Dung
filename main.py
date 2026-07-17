@@ -47,7 +47,6 @@ st.session_state['is_admin'] = IS_ADMIN
 
 with st.sidebar:
     st.write(f"👤 Xin chào **{st.session_state['name']}**")
-    st.caption("🔑 Chủ tài khoản (được tải/cập nhật file)" if IS_ADMIN else "👁️ Chỉ xem (không tải file được)")
     authenticator.logout("🚪 Đăng xuất", "sidebar")
 
 # --- GIAO DIỆN KIỂU DASHBOARD (card bo tròn, tab dạng pill, khung tải file bo tròn) - theo ảnh mẫu người dùng cung cấp ---
