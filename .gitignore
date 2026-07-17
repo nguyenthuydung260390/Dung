@@ -20,5 +20,5 @@ venv/
 # Cấu hình cục bộ của công cụ Claude Code, không liên quan tới app
 .claude/
 
-# Database SQLite dùng để test cục bộ (bản thật chạy trên Postgres qua Secrets ở Streamlit Cloud)
-local_test_can_doi.db
+# Kết quả phân bổ lưu tạm trên server để nhiều người xem chung - do app tự tạo lúc chạy, không cần đưa lên GitHub
+shared_cache/

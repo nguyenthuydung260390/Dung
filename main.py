@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import io
+import os
 import re
 import pickle
 import numpy as np
@@ -1091,39 +1092,23 @@ def replace_order_qty_in_lsx(lsx_text, new_qty):
     return s
 
 # ----------------- LƯU KẾT QUẢ PHÂN BỔ DÙNG CHUNG CHO NHIỀU NGƯỜI XEM (không cần mỗi người tự tải file lại) -----
-# Lưu vào 1 database thật (kết nối qua st.connection, cấu hình ở st.secrets["connections"]["can_doi_db"]) thay vì
-# file trên đĩa của server - vì đĩa của Streamlit Cloud là tạm thời, mất hết mỗi khi app khởi động lại (redeploy/
-# ngủ do không ai dùng lâu). Lưu trong database thì dữ liệu giữ NGUYÊN qua các lần khởi động lại, chỉ đổi khi có
-# người (chủ tài khoản) tải file mới lên.
-from sqlalchemy import text as _sql_text
-import base64 as _base64
-
-def _can_doi_db_conn():
-    return st.connection("can_doi_db", type="sql")
+# Lưu vào 1 file trên đĩa của server đang chạy app - khi nhiều người cùng đăng nhập vào CÙNG 1 app đã deploy (vd
+# trên Streamlit Cloud), mọi người dùng chung 1 tiến trình server nên đọc/ghi file này là thấy kết quả của nhau
+# ngay, không cần tự tải lại file. Lưu ý: file này sẽ mất nếu app khởi động lại (redeploy/ngủ do không ai dùng
+# lâu) - khi đó cần ai đó tải file lên lại 1 lần.
+CAN_DOI_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "shared_cache", "last_can_doi_result.pkl")
 
 def save_can_doi_cache(payload):
-    payload_b64 = _base64.b64encode(pickle.dumps(payload)).decode('ascii')
-    conn = _can_doi_db_conn()
-    with conn.session as s:
-        s.execute(_sql_text(
-            "CREATE TABLE IF NOT EXISTS can_doi_cache (id INTEGER PRIMARY KEY, payload_b64 TEXT)"
-        ))
-        s.execute(_sql_text("DELETE FROM can_doi_cache WHERE id = 1"))
-        s.execute(_sql_text("INSERT INTO can_doi_cache (id, payload_b64) VALUES (1, :p)"), {"p": payload_b64})
-        s.commit()
+    os.makedirs(os.path.dirname(CAN_DOI_CACHE_PATH), exist_ok=True)
+    with open(CAN_DOI_CACHE_PATH, "wb") as f:
+        pickle.dump(payload, f)
 
 def load_can_doi_cache():
+    if not os.path.exists(CAN_DOI_CACHE_PATH):
+        return None
     try:
-        conn = _can_doi_db_conn()
-        with conn.session as s:
-            s.execute(_sql_text(
-                "CREATE TABLE IF NOT EXISTS can_doi_cache (id INTEGER PRIMARY KEY, payload_b64 TEXT)"
-            ))
-            s.commit()
-            row = s.execute(_sql_text("SELECT payload_b64 FROM can_doi_cache WHERE id = 1")).fetchone()
-        if row is None:
-            return None
-        return pickle.loads(_base64.b64decode(row[0]))
+        with open(CAN_DOI_CACHE_PATH, "rb") as f:
+            return pickle.load(f)
     except Exception:
         return None
 
