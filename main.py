@@ -1338,7 +1338,7 @@ if main_section == MAIN_SECTION_B:
     # không dùng sidebar radio như khu vực chính) vì các ô tải file/tùy chọn nâng cao ở đây phải chạy lại MỖI LẦN
     # rerun để giữ được giá trị (widget bên trong 1 "if" rẽ nhánh thật sẽ bị "quên" giá trị khi rẽ sang nhánh
     # khác - khác với st.tabs() luôn chạy đủ nội dung mọi tab, chỉ ẩn/hiện bằng CSS).
-    SUB_SECTION_CONFIG = "⚙️ Cấu Hình & Tải File"
+    SUB_SECTION_CONFIG = "📤 Upload"
     SUB_SECTION_RESULT = "📈 Kết Quả Phân Bổ"
     subtab_config, subtab_result = st.tabs([SUB_SECTION_CONFIG, SUB_SECTION_RESULT])
 
@@ -1851,7 +1851,7 @@ if main_section == MAIN_SECTION_B:
                 st.info(
                     f"📌 Đang xem kết quả do **{_cached_cd['uploaded_by']}** tải lên lúc "
                     f"{_cached_cd['uploaded_at'].strftime('%H:%M %d/%m/%Y')} (file: *{_cached_cd['source_filename']}*). "
-                    "Muốn cập nhật số liệu mới thì tải file khác ở tab **⚙️ Cấu Hình & Tải File**."
+                    "Muốn cập nhật số liệu mới thì tải file khác ở tab **📤 Upload**."
                 )
                 render_can_doi_results(
                     _cached_cd['df_cd_tong_hop'], _cached_cd['df_cd_display'], _cached_cd['df_san_xuat_cd'],
