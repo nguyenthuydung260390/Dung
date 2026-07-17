@@ -1,0 +1,21 @@
+# Mật khẩu đăng nhập - KHÔNG đưa lên GitHub, nhập trực tiếp ở mục Secrets của Streamlit Cloud khi deploy
+.streamlit/secrets.toml
+
+# File dữ liệu thật của công ty - không đưa lên GitHub (kể cả repo private)
+*.xlsx
+*.xls
+*.csv
+!*.xlsx.example
+!*.csv.example
+
+# Log/scratch
+test_stdout*.log
+test_stderr*.log
+main.py.bak*
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Cấu hình cục bộ của công cụ Claude Code, không liên quan tới app
+.claude/
