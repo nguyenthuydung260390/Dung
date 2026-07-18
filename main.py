@@ -602,9 +602,12 @@ def show_filterable_table(df, key, numeric_cols=None, negative_cols=None,
     # menu lọc đầy đủ khi bấm vào tiêu đề cột (biểu tượng phễu lọc) cho những cột không có ô chọn nhanh riêng.
     # wrapHeaderText/autoHeaderHeight: chữ tiêu đề cột tự xuống dòng thay vì cắt "...", xem được hết tên cột mà
     # không cần kéo dãn cột thủ công (theo yêu cầu người dùng).
+    # wrapText/autoHeight: nội dung Ô dài (vd tên Lệnh sản xuất) tự xuống dòng trong ô thay vì bị cắt "..." -
+    # đây là lưới an toàn để LUÔN đọc được hết nội dung dù autoSizeColumns bên dưới đo chưa chuẩn (AgGrid chỉ
+    # đo được các dòng đang hiện trên màn hình, không đo hết được toàn bộ dữ liệu phía dưới chưa cuộn tới).
     gb.configure_default_column(
         filter=True, sortable=True, resizable=True, floatingFilter=False,
-        wrapHeaderText=True, autoHeaderHeight=True,
+        wrapHeaderText=True, autoHeaderHeight=True, wrapText=True, autoHeight=True,
     )
 
     # Cột định danh (Mã/Tên sản phẩm, NVL, Lệnh sản xuất...) đã có ô chọn nhanh riêng ở trên rồi - tắt hẳn bộ lọc
@@ -1816,8 +1819,7 @@ if main_section == MAIN_SECTION_B:
                     df_san_xuat_cd = df_san_xuat_cd.sort_values(
                         by=['Nhóm ưu tiên', 'Số vật tư thiếu', 'Lệnh sản xuất'], ascending=[True, True, True]
                     )[[
-                        'Nhóm ưu tiên', 'Lệnh sản xuất', 'Số lượng đơn hàng', 'Số lượng có thể làm được',
-                        'Số vật tư thiếu'
+                        'Nhóm ưu tiên', 'Lệnh sản xuất', 'Số lượng đơn hàng', 'Số lượng có thể làm được'
                     ]]
 
                     # Vật tư còn THIẾU cho đơn hàng thật = tổng "Thiếu hụt đơn lẻ" (đã tính đúng theo phân bổ ưu tiên
