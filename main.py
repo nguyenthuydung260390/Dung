@@ -87,40 +87,34 @@ st.markdown("""
 /* Popover tên đăng nhập + hàng chứa nó không cần khoảng cách dưới lớn - kéo khối tab bên dưới lên sát hơn */
 div[data-testid="stPopover"] { margin-bottom: -8px; }
 
-/* Cả THANH tab tô màu xanh đậm nguyên dải (không chỉ từng nút pill riêng lẻ) - giống thanh menu ngang màu
-   teal trong ảnh mẫu người dùng cung cấp, áp dụng chung cho MỌI st.tabs() trong toàn bộ app (tất cả các sheet).
-   Streamlit/BaseWeb tự chèn CSS riêng cho tab NGAY LÚC component mount (sau khi trang đã tải), dễ đè mất CSS
-   tĩnh khai báo từ đầu trang nếu độ ưu tiên (specificity) ngang nhau - LẶP LẠI 2 LẦN cùng 1 thuộc tính trên
-   1 selector là mẹo hợp lệ để tăng độ ưu tiên (specificity) mà không đổi ý nghĩa chọn phần tử, giúp thắng chắc
-   hơn trong các trường hợp tranh chấp CSS với thư viện. */
-div[data-testid="stTabs"][data-testid="stTabs"] div[data-baseweb="tab-list"][data-baseweb="tab-list"] {
-    gap: 6px !important;
-    background-color: #1d4ed8 !important;
-    border-radius: 12px !important;
-    padding: 6px !important;
-}
-div[data-testid="stTabs"][data-testid="stTabs"] button[data-baseweb="tab"][data-baseweb="tab"] {
-    background-color: transparent !important;
+/* Tab dạng pill bo tròn - CSS trực tiếp lên .stTabs từng bị thử "tô cả thanh nguyên dải" nhưng không thắng nổi
+   CSS nội bộ của BaseWeb (đã thử nhiều cách tăng độ ưu tiên vẫn không lên màu), nên quay lại tô màu TỪNG pill
+   riêng (cách này ĐÃ XÁC NHẬN hoạt động trước đó) + bọc thêm 1 khung nền màu quanh cả thanh (xem
+   "_tabbar_bg" bên dưới) để có hiệu ứng gần giống "cả thanh được tô màu" mà không phải đấu CSS với thư viện. */
+.stTabs [data-baseweb="tab-list"] { gap: 8px; background-color: transparent; }
+.stTabs [data-baseweb="tab"] {
+    background-color: #eaf1fd;
     border-radius: 999px !important;
-    padding: 8px 20px !important;
-    color: #ffffff !important;
-    font-weight: 600 !important;
+    padding: 8px 20px;
+    color: var(--brand-blue-dark);
+    font-weight: 600;
     border: none !important;
 }
-div[data-testid="stTabs"][data-testid="stTabs"] button[data-baseweb="tab"][data-baseweb="tab"] p {
+.stTabs [aria-selected="true"] {
+    background-color: var(--brand-blue) !important;
     color: #ffffff !important;
 }
-div[data-testid="stTabs"][data-testid="stTabs"] button[data-baseweb="tab"][data-baseweb="tab"]:hover {
-    background-color: rgba(255,255,255,0.15) !important;
+.stTabs [data-baseweb="tab-highlight"] { display: none; }
+
+/* Khung nền xanh đậm bao quanh cả thanh tab - bọc bằng st.container(key=..."_tabbar_bg") ở nơi gọi st.tabs(),
+   dùng chọn "chứa chuỗi con" giống "_filter_row" để áp dụng chung mọi thanh tab trong toàn bộ app. */
+[class*="_tabbar_bg"] {
+    background-color: var(--brand-blue-dark);
+    border-radius: 14px;
+    padding: 10px 10px 0 10px;
+    margin-bottom: 8px;
 }
-div[data-testid="stTabs"][data-testid="stTabs"] button[aria-selected="true"][aria-selected="true"] {
-    background-color: #ffffff !important;
-    color: #1d4ed8 !important;
-}
-div[data-testid="stTabs"][data-testid="stTabs"] button[aria-selected="true"][aria-selected="true"] p {
-    color: #1d4ed8 !important;
-}
-div[data-testid="stTabs"] [data-baseweb="tab-highlight"] { display: none !important; }
+[class*="_tabbar_bg"] hr { display: none; }
 
 /* Toàn bộ sidebar tô nền xanh đậm (giống cột menu trái trong ảnh mẫu), chữ trắng để đọc được trên nền đậm.
    Chỉ áp màu trắng cho các đoạn chữ hiển thị (markdown/caption), KHÔNG áp bừa lên mọi thẻ - tránh làm chữ bên
@@ -1253,10 +1247,11 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
         frames.append(df_cd_theo_vattu_chi_tiet[df_cd_theo_vattu_chi_tiet['Mã Nguyên Vật Liệu'] == ma])
     df_cd_theo_vattu = pd.concat(frames, ignore_index=True)
 
-    tab_cd1, tab_cd2, tab_cd3, tab_cd4, tab_cd5 = st.tabs([
-        "📊 Tổng Hợp Vật Tư", "📋 Phân Bổ Chi Tiết", "✅ Kế Hoạch Sản Xuất", "🧪 Vật Tư → Lệnh Sản Xuất",
-        "🏭 Thiếu Hàng & NCC"
-    ])
+    with st.container(key="grid_cd_tabbar_bg"):
+        tab_cd1, tab_cd2, tab_cd3, tab_cd4, tab_cd5 = st.tabs([
+            "📊 Tổng Hợp Vật Tư", "📋 Phân Bổ Chi Tiết", "✅ Kế Hoạch Sản Xuất", "🧪 Vật Tư → Lệnh Sản Xuất",
+            "🏭 Thiếu Hàng & NCC"
+        ])
 
     with tab_cd1:
         show_filterable_table(
@@ -1373,7 +1368,8 @@ if main_section == MAIN_SECTION_B:
     # khác - khác với st.tabs() luôn chạy đủ nội dung mọi tab, chỉ ẩn/hiện bằng CSS).
     SUB_SECTION_CONFIG = "📤 Upload"
     SUB_SECTION_RESULT = "📈 Kết Quả Phân Bổ"
-    subtab_config, subtab_result = st.tabs([SUB_SECTION_CONFIG, SUB_SECTION_RESULT])
+    with st.container(key="subtab_tabbar_bg"):
+        subtab_config, subtab_result = st.tabs([SUB_SECTION_CONFIG, SUB_SECTION_RESULT])
 
     with subtab_config:
         with st.expander("ℹ️ Cách hoạt động", expanded=False):
