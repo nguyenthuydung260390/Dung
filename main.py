@@ -527,8 +527,12 @@ AGGRID_LOCALE_VI = {
 # MỌI bảng trong toàn bộ app (tất cả các sheet) qua show_filterable_table. ---
 AGGRID_CUSTOM_CSS = {
     ".ag-header": {"background-color": "#1d4ed8 !important", "border-bottom": "none !important"},
-    ".ag-header-cell-text": {"color": "#ffffff !important", "font-weight": "700 !important"},
+    ".ag-header-row": {"color": "#ffffff !important"},
     ".ag-header-cell": {"color": "#ffffff !important"},
+    ".ag-header-cell-label": {"color": "#ffffff !important"},
+    ".ag-header-cell-text": {"color": "#ffffff !important", "font-weight": "700 !important"},
+    ".ag-header-group-cell-label": {"color": "#ffffff !important", "font-weight": "700 !important"},
+    ".ag-header-cell *": {"color": "#ffffff !important", "font-weight": "700 !important"},
     ".ag-icon": {"color": "#ffffff !important"},
     ".ag-sort-ascending-icon, .ag-sort-descending-icon, .ag-sort-none-icon": {"color": "#ffffff !important"},
 }
@@ -631,10 +635,16 @@ def _show_table_fullscreen(df, grid_options, dialog_key):
 # --- PHÂN LOẠI NVL THEO ĐẦU MÃ (dùng chung: 2,3 = Nguyên liệu | 4 = Bao bì cấp 1 | 5 = Bao bì cấp 2) ---
 NGAY_VE_COLS = ['Ngày về nguyên liệu', 'Ngày về bao bì cấp 1', 'Ngày về bao bì cấp 2']
 
+# Vài mã đầu 5 thực ra là chai/can đựng trực tiếp sản phẩm (bao bì cấp 1 theo quy ước) chứ không phải bao bì
+# cấp 2 - xếp ngoại lệ theo yêu cầu người dùng (vd "Can nhựa trắng 5L", "Chai PET nâu 500ml"...).
+BBC1_EXCEPTION_CODES_DAU5 = {'501502', '501670', '501672', '501673'}
+
 def classify_nvl_type(ma_nvl):
     ma = str(ma_nvl).strip()
     if not ma:
         return None
+    if ma in BBC1_EXCEPTION_CODES_DAU5:
+        return 'Ngày về bao bì cấp 1'
     first_char = ma[0]
     if first_char in ('2', '3'):
         return 'Ngày về nguyên liệu'
