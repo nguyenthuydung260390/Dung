@@ -87,41 +87,23 @@ st.markdown("""
 /* Popover tên đăng nhập + hàng chứa nó không cần khoảng cách dưới lớn - kéo khối tab bên dưới lên sát hơn */
 div[data-testid="stPopover"] { margin-bottom: -8px; }
 
-/* Tab dạng pill bo tròn - CSS trực tiếp lên .stTabs từng bị thử "tô cả thanh nguyên dải" nhưng không thắng nổi
-   CSS nội bộ của BaseWeb (đã thử nhiều cách tăng độ ưu tiên vẫn không lên màu), nên quay lại tô màu TỪNG pill
-   riêng (cách này ĐÃ XÁC NHẬN hoạt động trước đó) + bọc thêm 1 khung nền màu quanh cả thanh (xem
-   "_tabbar_bg" bên dưới) để có hiệu ứng gần giống "cả thanh được tô màu" mà không phải đấu CSS với thư viện. */
+/* Tab dạng pill bo tròn, nền sáng chữ đậm - ĐÃ XÁC NHẬN đọc rõ được (không phụ thuộc phải thắng CSS nội bộ của
+   BaseWeb mới hiện được chữ) - quay lại kiểu này sau khi thử "nền xanh đậm nguyên thanh + chữ trắng" bị lỗi
+   chữ chìm mất, không đọc được, theo phản hồi trực tiếp của người dùng. */
 .stTabs [data-baseweb="tab-list"] { gap: 8px; background-color: transparent; }
 .stTabs [data-baseweb="tab"] {
-    background-color: rgba(255,255,255,0.12);
+    background-color: #eaf1fd;
     border-radius: 999px !important;
     padding: 8px 20px;
-    color: #ffffff !important;
-    font-weight: 700 !important;
+    color: var(--brand-blue-dark);
+    font-weight: 600;
     border: none !important;
 }
-.stTabs [data-baseweb="tab"] p,
-.stTabs [data-baseweb="tab"] div,
-.stTabs [data-baseweb="tab"] span { color: #ffffff !important; font-weight: 700 !important; }
-.stTabs [data-baseweb="tab"]:hover { background-color: rgba(255,255,255,0.22); }
 .stTabs [aria-selected="true"] {
-    background-color: #ffffff !important;
-    color: var(--brand-blue-dark) !important;
+    background-color: var(--brand-blue) !important;
+    color: #ffffff !important;
 }
-.stTabs [aria-selected="true"] p,
-.stTabs [aria-selected="true"] div,
-.stTabs [aria-selected="true"] span { color: var(--brand-blue-dark) !important; font-weight: 700 !important; }
 .stTabs [data-baseweb="tab-highlight"] { display: none; }
-
-/* Khung nền xanh đậm bao quanh cả thanh tab - bọc bằng st.container(key=..."_tabbar_bg") ở nơi gọi st.tabs(),
-   dùng chọn "chứa chuỗi con" giống "_filter_row" để áp dụng chung mọi thanh tab trong toàn bộ app. */
-[class*="_tabbar_bg"] {
-    background-color: var(--brand-blue-dark);
-    border-radius: 14px;
-    padding: 10px 10px 0 10px;
-    margin-bottom: 8px;
-}
-[class*="_tabbar_bg"] hr { display: none; }
 
 /* Toàn bộ sidebar tô nền xanh đậm (giống cột menu trái trong ảnh mẫu), chữ trắng để đọc được trên nền đậm.
    Chỉ áp màu trắng cho các đoạn chữ hiển thị (markdown/caption), KHÔNG áp bừa lên mọi thẻ - tránh làm chữ bên
@@ -612,6 +594,18 @@ def show_filterable_table(df, key, numeric_cols=None, negative_cols=None,
             "   return null;"
             "}"
         ))
+
+    # Cột "Nhóm ưu tiên" lưu chuỗi gốc dài ("1 - Đơn hàng thật (không phải T-)"/"2 - T- (không dự trữ)"/
+    # "3 - Dự trữ") để sort/tô màu dòng đỏ hoạt động đúng - CHỈ đổi CHỮ HIỂN THỊ cho gọn (rút thành "Đơn hàng"/
+    # "Dự trữ" theo yêu cầu người dùng) qua valueFormatter, không đổi giá trị gốc trong dữ liệu.
+    if 'Nhóm ưu tiên' in df.columns:
+        gb.configure_column('Nhóm ưu tiên', valueFormatter=JsCode("""
+            function(params) {
+                if (params.value && params.value.indexOf('Dự trữ') !== -1) { return 'Dự trữ'; }
+                if (params.value) { return 'Đơn hàng'; }
+                return params.value;
+            }
+        """))
 
     grid_options = gb.build()
     if row_style_js is not None:
@@ -1264,11 +1258,10 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
         frames.append(df_cd_theo_vattu_chi_tiet[df_cd_theo_vattu_chi_tiet['Mã Nguyên Vật Liệu'] == ma])
     df_cd_theo_vattu = pd.concat(frames, ignore_index=True)
 
-    with st.container(key="grid_cd_tabbar_bg"):
-        tab_cd1, tab_cd2, tab_cd3, tab_cd4, tab_cd5 = st.tabs([
-            "📊 Tổng Hợp Vật Tư", "📋 Phân Bổ Chi Tiết", "✅ Kế Hoạch Sản Xuất", "🧪 Vật Tư → Lệnh Sản Xuất",
-            "🏭 Thiếu Hàng & NCC"
-        ])
+    tab_cd1, tab_cd2, tab_cd3, tab_cd4, tab_cd5 = st.tabs([
+        "📊 Tổng Hợp Vật Tư", "📋 Phân Bổ Chi Tiết", "✅ Kế Hoạch Sản Xuất", "🧪 Vật Tư → Lệnh Sản Xuất",
+        "🏭 Thiếu Hàng & NCC"
+    ])
 
     with tab_cd1:
         show_filterable_table(
@@ -1383,8 +1376,7 @@ if main_section == MAIN_SECTION_B:
     # khác - khác với st.tabs() luôn chạy đủ nội dung mọi tab, chỉ ẩn/hiện bằng CSS).
     SUB_SECTION_CONFIG = "📤 Upload"
     SUB_SECTION_RESULT = "📈 Kết Quả Phân Bổ"
-    with st.container(key="subtab_tabbar_bg"):
-        subtab_config, subtab_result = st.tabs([SUB_SECTION_CONFIG, SUB_SECTION_RESULT])
+    subtab_config, subtab_result = st.tabs([SUB_SECTION_CONFIG, SUB_SECTION_RESULT])
 
     with subtab_config:
         with st.expander("ℹ️ Cách hoạt động", expanded=False):
@@ -1704,6 +1696,8 @@ if main_section == MAIN_SECTION_B:
                     # Sắp xếp để các vật tư CÙNG 1 Lệnh sản xuất nằm gần nhau, và các Lệnh dự trữ luôn xuống cuối cùng:
                     # 'Nhóm ưu tiên' bắt đầu bằng "1 -"/"2 -"/"3 - Dự trữ" nên sort tăng dần theo chuỗi này tự nhiên đưa
                     # Dự trữ xuống cuối; trong mỗi nhóm, sort theo Lệnh sản xuất để gom các dòng cùng lệnh lại với nhau.
+                    # (Giá trị hiển thị trên bảng được rút gọn thành "Đơn hàng"/"Dự trữ" qua valueFormatter riêng ở
+                    # show_filterable_table - KHÔNG đổi giá trị GỐC này, để sort/tô màu dòng vẫn đúng như cũ.)
                     df_cd_display = df_cd_result.rename(columns={
                         'KEY_NVL': 'Mã Nguyên Vật Liệu', 'KEY_SAN_PHAM': 'Lệnh sản xuất'
                     })[[
