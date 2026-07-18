@@ -109,30 +109,30 @@ div[data-testid="stPopover"] { margin-bottom: -8px; }
    st.container(key=...) THAY CHO st.tabs() ở những chỗ không cần giữ trạng thái widget qua lại giữa các mục
    (5 sheet kết quả) - cùng kỹ thuật với menu dọc sidebar (đã xác nhận hoạt động đúng, đọc rõ được) nên chắc
    chắn tô màu + đổi màu chữ thành công, không phụ thuộc phải thắng CSS nội bộ của BaseWeb như st.tabs(). */
-[class*="cd_sheet_pill_nav"] {
+[class*="pill_nav"] {
     background-color: var(--brand-blue-dark);
     border-radius: 14px;
     padding: 10px;
     margin-bottom: 10px;
 }
-[class*="cd_sheet_pill_nav"] .stRadio [role="radiogroup"] { flex-direction: row; flex-wrap: wrap; gap: 6px; }
-[class*="cd_sheet_pill_nav"] .stRadio label {
+[class*="pill_nav"] .stRadio [role="radiogroup"] { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+[class*="pill_nav"] .stRadio label {
     background-color: rgba(255,255,255,0.12);
     border-radius: 999px;
     padding: 8px 18px;
     width: auto;
     border: 1px solid transparent;
 }
-[class*="cd_sheet_pill_nav"] .stRadio label div[data-testid="stMarkdownContainer"] p {
+[class*="pill_nav"] .stRadio label div[data-testid="stMarkdownContainer"] p {
     color: #ffffff !important;
     font-weight: 600;
 }
-[class*="cd_sheet_pill_nav"] .stRadio label:hover { background-color: rgba(255,255,255,0.22); }
-[class*="cd_sheet_pill_nav"] .stRadio label:has(input:checked) {
+[class*="pill_nav"] .stRadio label:hover { background-color: rgba(255,255,255,0.22); }
+[class*="pill_nav"] .stRadio label:has(input:checked) {
     background-color: #ffffff !important;
     border-color: #ffffff !important;
 }
-[class*="cd_sheet_pill_nav"] .stRadio label:has(input:checked) div[data-testid="stMarkdownContainer"] p {
+[class*="pill_nav"] .stRadio label:has(input:checked) div[data-testid="stMarkdownContainer"] p {
     color: var(--brand-blue-dark) !important;
     font-weight: 700 !important;
 }
@@ -549,13 +549,19 @@ AGGRID_LOCALE_VI = {
 AGGRID_CUSTOM_CSS = {
     ".ag-header": {"background-color": "#1d4ed8 !important", "border-bottom": "none !important"},
     ".ag-header-row": {"color": "#ffffff !important"},
-    ".ag-header-cell": {"color": "#ffffff !important"},
+    ".ag-header-cell": {
+        "color": "#ffffff !important",
+        "border-right": "1px solid rgba(255,255,255,0.25) !important",
+    },
     ".ag-header-cell-label": {"color": "#ffffff !important"},
     ".ag-header-cell-text": {"color": "#ffffff !important", "font-weight": "700 !important"},
     ".ag-header-group-cell-label": {"color": "#ffffff !important", "font-weight": "700 !important"},
     ".ag-header-cell *": {"color": "#ffffff !important", "font-weight": "700 !important"},
     ".ag-icon": {"color": "#ffffff !important"},
     ".ag-sort-ascending-icon, .ag-sort-descending-icon, .ag-sort-none-icon": {"color": "#ffffff !important"},
+    # Ngăn cách RÕ giữa các ô/hàng - viền mờ quanh từng ô dữ liệu.
+    ".ag-cell": {"border-right": "1px solid #d8dee8 !important", "border-bottom": "1px solid #eef1f6 !important"},
+    ".ag-row": {"border-bottom": "1px solid #e5e9f0 !important"},
 }
 
 def show_filterable_table(df, key, numeric_cols=None, negative_cols=None,
@@ -594,7 +600,12 @@ def show_filterable_table(df, key, numeric_cols=None, negative_cols=None,
     gb = GridOptionsBuilder.from_dataframe(df)
     # Bỏ hàng ô lọc nhỏ (floating filter) ngay dưới tiêu đề cột theo yêu cầu người dùng (gây rối mắt) - vẫn giữ
     # menu lọc đầy đủ khi bấm vào tiêu đề cột (biểu tượng phễu lọc) cho những cột không có ô chọn nhanh riêng.
-    gb.configure_default_column(filter=True, sortable=True, resizable=True, floatingFilter=False)
+    # wrapHeaderText/autoHeaderHeight: chữ tiêu đề cột tự xuống dòng thay vì cắt "...", xem được hết tên cột mà
+    # không cần kéo dãn cột thủ công (theo yêu cầu người dùng).
+    gb.configure_default_column(
+        filter=True, sortable=True, resizable=True, floatingFilter=False,
+        wrapHeaderText=True, autoHeaderHeight=True,
+    )
 
     # Cột định danh (Mã/Tên sản phẩm, NVL, Lệnh sản xuất...) đã có ô chọn nhanh riêng ở trên rồi - tắt hẳn bộ lọc
     # mặc định của AgGrid trên CHÍNH cột đó để khỏi hiện nhầm menu so sánh số (Bằng/Lớn hơn...) cho cột mã/tên.
@@ -643,6 +654,17 @@ def show_filterable_table(df, key, numeric_cols=None, negative_cols=None,
     if row_style_js is not None:
         grid_options['getRowStyle'] = row_style_js
     grid_options['localeText'] = AGGRID_LOCALE_VI
+    # Tự co giãn độ rộng từng cột vừa khít nội dung (không quá rộng như mặc định) ngay khi bảng vừa hiện dữ liệu
+    # - theo yêu cầu người dùng, thay vì để mỗi cột chiếm 1 khoảng cố định bất kể nội dung dài/ngắn.
+    grid_options['onFirstDataRendered'] = JsCode("""
+        function(params) {
+            var allColumnIds = [];
+            params.columnApi.getColumns().forEach(function(column) {
+                allColumnIds.push(column.getId());
+            });
+            params.columnApi.autoSizeColumns(allColumnIds, false);
+        }
+    """)
 
     # Nút "Phóng to" - mở lại đúng bảng này trong 1 cửa sổ lớn (st.dialog), thay cho nút toàn màn hình có sẵn
     # của st.dataframe cũ đã mất khi chuyển sang AgGrid.
@@ -1406,11 +1428,12 @@ if main_section == MAIN_SECTION_B:
     # ----------------- 1B. HOẶC: TẢI BÁO CÁO CÂN ĐỐI VẬT TƯ CHO LỆNH SẢN XUẤT (1 FILE DUY NHẤT) -----------------
     # Bỏ tiêu đề "1B..." to (đã có tên tab "📊 Báo Cáo Cân Đối Vật Tư" rồi, lặp lại thừa) và gói phần mô tả dài
     # vào 1 expander đóng sẵn để trang gọn hơn, chuyên nghiệp hơn - chỉ hiện khu vực tải file ngay từ đầu.
-    # Tách thành 2 tab con: "Cấu Hình & Tải File" (upload, tùy chọn nâng cao) và "Kết Quả Phân Bổ" (5 sheet kết
-    # quả) để phần cấu hình và phần kết quả không nằm chung 1 màn hình, đỡ rối mắt hơn. GIỮ Ở DẠNG st.tabs() (chứ
-    # không dùng sidebar radio như khu vực chính) vì các ô tải file/tùy chọn nâng cao ở đây phải chạy lại MỖI LẦN
-    # rerun để giữ được giá trị (widget bên trong 1 "if" rẽ nhánh thật sẽ bị "quên" giá trị khi rẽ sang nhánh
-    # khác - khác với st.tabs() luôn chạy đủ nội dung mọi tab, chỉ ẩn/hiện bằng CSS).
+    # Tách thành 2 tab con: "Upload" và "Kết Quả Phân Bổ" để phần cấu hình và phần kết quả không nằm chung 1
+    # màn hình, đỡ rối mắt hơn. GIỮ Ở DẠNG st.tabs() (không đổi sang radio pill như khu vực chính/5 sheet kết
+    # quả được, dù muốn tô màu đồng bộ) vì đã thử và phát hiện lỗi mất trạng thái widget (multiselect/số lượng
+    # trong "Tùy Chọn Nâng Cao") khi qua lại giữa 2 tab bằng radio rẽ nhánh thật - st.tabs() luôn chạy đủ nội
+    # dung mọi tab (chỉ ẩn/hiện bằng CSS nội bộ của Streamlit) nên không bị mất dữ liệu, ưu tiên AN TOÀN hơn
+    # đồng bộ màu sắc ở đúng 2 tab này.
     SUB_SECTION_CONFIG = "📤 Upload"
     SUB_SECTION_RESULT = "📈 Kết Quả Phân Bổ"
     subtab_config, subtab_result = st.tabs([SUB_SECTION_CONFIG, SUB_SECTION_RESULT])
