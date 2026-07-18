@@ -88,14 +88,18 @@ st.markdown("""
 div[data-testid="stPopover"] { margin-bottom: -8px; }
 
 /* Cả THANH tab tô màu xanh đậm nguyên dải (không chỉ từng nút pill riêng lẻ) - giống thanh menu ngang màu
-   teal trong ảnh mẫu người dùng cung cấp, áp dụng chung cho MỌI st.tabs() trong toàn bộ app (tất cả các sheet) */
-.stTabs [data-baseweb="tab-list"] {
+   teal trong ảnh mẫu người dùng cung cấp, áp dụng chung cho MỌI st.tabs() trong toàn bộ app (tất cả các sheet).
+   Streamlit/BaseWeb tự chèn CSS riêng cho tab NGAY LÚC component mount (sau khi trang đã tải), dễ đè mất CSS
+   tĩnh khai báo từ đầu trang nếu độ ưu tiên (specificity) ngang nhau - LẶP LẠI 2 LẦN cùng 1 thuộc tính trên
+   1 selector là mẹo hợp lệ để tăng độ ưu tiên (specificity) mà không đổi ý nghĩa chọn phần tử, giúp thắng chắc
+   hơn trong các trường hợp tranh chấp CSS với thư viện. */
+div[data-testid="stTabs"][data-testid="stTabs"] div[data-baseweb="tab-list"][data-baseweb="tab-list"] {
     gap: 6px !important;
-    background-color: var(--brand-blue-dark) !important;
+    background-color: #1d4ed8 !important;
     border-radius: 12px !important;
     padding: 6px !important;
 }
-.stTabs [data-baseweb="tab"] {
+div[data-testid="stTabs"][data-testid="stTabs"] button[data-baseweb="tab"][data-baseweb="tab"] {
     background-color: transparent !important;
     border-radius: 999px !important;
     padding: 8px 20px !important;
@@ -103,14 +107,20 @@ div[data-testid="stPopover"] { margin-bottom: -8px; }
     font-weight: 600 !important;
     border: none !important;
 }
-.stTabs [data-baseweb="tab"] p { color: #ffffff !important; }
-.stTabs [data-baseweb="tab"]:hover { background-color: rgba(255,255,255,0.15) !important; }
-.stTabs [aria-selected="true"] {
-    background-color: #ffffff !important;
-    color: var(--brand-blue-dark) !important;
+div[data-testid="stTabs"][data-testid="stTabs"] button[data-baseweb="tab"][data-baseweb="tab"] p {
+    color: #ffffff !important;
 }
-.stTabs [aria-selected="true"] p { color: var(--brand-blue-dark) !important; }
-.stTabs [data-baseweb="tab-highlight"] { display: none; }
+div[data-testid="stTabs"][data-testid="stTabs"] button[data-baseweb="tab"][data-baseweb="tab"]:hover {
+    background-color: rgba(255,255,255,0.15) !important;
+}
+div[data-testid="stTabs"][data-testid="stTabs"] button[aria-selected="true"][aria-selected="true"] {
+    background-color: #ffffff !important;
+    color: #1d4ed8 !important;
+}
+div[data-testid="stTabs"][data-testid="stTabs"] button[aria-selected="true"][aria-selected="true"] p {
+    color: #1d4ed8 !important;
+}
+div[data-testid="stTabs"] [data-baseweb="tab-highlight"] { display: none !important; }
 
 /* Toàn bộ sidebar tô nền xanh đậm (giống cột menu trái trong ảnh mẫu), chữ trắng để đọc được trên nền đậm.
    Chỉ áp màu trắng cho các đoạn chữ hiển thị (markdown/caption), KHÔNG áp bừa lên mọi thẻ - tránh làm chữ bên
