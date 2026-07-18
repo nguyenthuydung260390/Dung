@@ -93,17 +93,20 @@ div[data-testid="stPopover"] { margin-bottom: -8px; }
    "_tabbar_bg" bên dưới) để có hiệu ứng gần giống "cả thanh được tô màu" mà không phải đấu CSS với thư viện. */
 .stTabs [data-baseweb="tab-list"] { gap: 8px; background-color: transparent; }
 .stTabs [data-baseweb="tab"] {
-    background-color: #eaf1fd;
+    background-color: rgba(255,255,255,0.12);
     border-radius: 999px !important;
     padding: 8px 20px;
-    color: var(--brand-blue-dark);
-    font-weight: 600;
+    color: #ffffff !important;
+    font-weight: 700 !important;
     border: none !important;
 }
+.stTabs [data-baseweb="tab"] p { color: #ffffff !important; font-weight: 700 !important; }
+.stTabs [data-baseweb="tab"]:hover { background-color: rgba(255,255,255,0.22); }
 .stTabs [aria-selected="true"] {
-    background-color: var(--brand-blue) !important;
-    color: #ffffff !important;
+    background-color: #ffffff !important;
+    color: var(--brand-blue-dark) !important;
 }
+.stTabs [aria-selected="true"] p { color: var(--brand-blue-dark) !important; font-weight: 700 !important; }
 .stTabs [data-baseweb="tab-highlight"] { display: none; }
 
 /* Khung nền xanh đậm bao quanh cả thanh tab - bọc bằng st.container(key=..."_tabbar_bg") ở nơi gọi st.tabs(),
