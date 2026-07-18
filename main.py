@@ -1014,7 +1014,7 @@ def smart_detect_columns(df, role_specs, file_label, column_detection_log):
 
 # ----------------- 2 KHU VỰC CHÍNH: TÁCH RIÊNG "TẢI 3 FILE" VÀ "BÁO CÁO CÂN ĐỐI VẬT TƯ", ĐIỀU HƯỚNG QUA MENU
 # DỌC BÊN TRÁI (sidebar, tô màu xanh) thay vì tab ngang - theo ảnh mẫu người dùng cung cấp -----------------
-MAIN_SECTION_A = "📁 Tải 3 File Riêng (BOM / Đơn hàng / Tồn kho)"
+MAIN_SECTION_A = "📁 Dữ Liệu Đầu Vào (BOM / Đơn Hàng / Tồn Kho)"
 MAIN_SECTION_B = "📊 Báo Cáo Cân Đối Vật Tư"
 with st.sidebar:
     st.divider()
