@@ -105,6 +105,38 @@ div[data-testid="stPopover"] { margin-bottom: -8px; }
 }
 .stTabs [data-baseweb="tab-highlight"] { display: none; }
 
+/* Thanh điều hướng dạng pill nằm ngang, tô nền xanh đậm nguyên dải - dùng st.radio(horizontal=True) bọc trong
+   st.container(key=...) THAY CHO st.tabs() ở những chỗ không cần giữ trạng thái widget qua lại giữa các mục
+   (5 sheet kết quả) - cùng kỹ thuật với menu dọc sidebar (đã xác nhận hoạt động đúng, đọc rõ được) nên chắc
+   chắn tô màu + đổi màu chữ thành công, không phụ thuộc phải thắng CSS nội bộ của BaseWeb như st.tabs(). */
+[class*="cd_sheet_pill_nav"] {
+    background-color: var(--brand-blue-dark);
+    border-radius: 14px;
+    padding: 10px;
+    margin-bottom: 10px;
+}
+[class*="cd_sheet_pill_nav"] .stRadio [role="radiogroup"] { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+[class*="cd_sheet_pill_nav"] .stRadio label {
+    background-color: rgba(255,255,255,0.12);
+    border-radius: 999px;
+    padding: 8px 18px;
+    width: auto;
+    border: 1px solid transparent;
+}
+[class*="cd_sheet_pill_nav"] .stRadio label div[data-testid="stMarkdownContainer"] p {
+    color: #ffffff !important;
+    font-weight: 600;
+}
+[class*="cd_sheet_pill_nav"] .stRadio label:hover { background-color: rgba(255,255,255,0.22); }
+[class*="cd_sheet_pill_nav"] .stRadio label:has(input:checked) {
+    background-color: #ffffff !important;
+    border-color: #ffffff !important;
+}
+[class*="cd_sheet_pill_nav"] .stRadio label:has(input:checked) div[data-testid="stMarkdownContainer"] p {
+    color: var(--brand-blue-dark) !important;
+    font-weight: 700 !important;
+}
+
 /* Toàn bộ sidebar tô nền xanh đậm (giống cột menu trái trong ảnh mẫu), chữ trắng để đọc được trên nền đậm.
    Chỉ áp màu trắng cho các đoạn chữ hiển thị (markdown/caption), KHÔNG áp bừa lên mọi thẻ - tránh làm chữ bên
    trong nút bấm (vốn có nền riêng màu sáng) bị chìm mất vì trùng màu nền của chính nút đó. */
@@ -1258,12 +1290,17 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
         frames.append(df_cd_theo_vattu_chi_tiet[df_cd_theo_vattu_chi_tiet['Mã Nguyên Vật Liệu'] == ma])
     df_cd_theo_vattu = pd.concat(frames, ignore_index=True)
 
-    tab_cd1, tab_cd2, tab_cd3, tab_cd4, tab_cd5 = st.tabs([
+    CD_SHEET_OPTIONS = [
         "📊 Tổng Hợp Vật Tư", "📋 Phân Bổ Chi Tiết", "✅ Kế Hoạch Sản Xuất", "🧪 Vật Tư → Lệnh Sản Xuất",
         "🏭 Thiếu Hàng & NCC"
-    ])
+    ]
+    with st.container(key="cd_sheet_pill_nav"):
+        cd_sheet_selected = st.radio(
+            "Chọn sheet kết quả", CD_SHEET_OPTIONS, horizontal=True,
+            label_visibility="collapsed", key="cd_sheet_nav_radio"
+        )
 
-    with tab_cd1:
+    if cd_sheet_selected == CD_SHEET_OPTIONS[0]:
         show_filterable_table(
             df_cd_tong_hop, key="grid_cd1",
             numeric_cols=['Tổng Tồn Kho Gốc', 'Tổng Nhu Cầu Sản Xuất', 'Cân đối kho (Thiếu hụt / Dự trữ)', 'Số lượng mua'],
@@ -1271,7 +1308,7 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
             checklist_cols=['Mã NVL', 'Tên Nguyên Vật Liệu'],
         )
 
-    with tab_cd2:
+    elif cd_sheet_selected == CD_SHEET_OPTIONS[1]:
         show_filterable_table(
             df_cd_display, key="grid_cd2",
             numeric_cols=['Số lượng LSX', 'Đã xuất', 'Tổng nhu cầu', 'Tổng tồn kho thực tế', 'Tồn kho phân bổ', 'Thiếu hụt đơn lẻ (Số âm)', 'Số lượng mua'],
@@ -1281,7 +1318,7 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
             checklist_cols=['Lệnh sản xuất', 'Mã Nguyên Vật Liệu'],
         )
 
-    with tab_cd3:
+    elif cd_sheet_selected == CD_SHEET_OPTIONS[2]:
         show_filterable_table(
             df_san_xuat_cd, key="grid_cd3",
             numeric_cols=['Số lượng đơn hàng', 'Số lượng có thể làm được'],
@@ -1289,7 +1326,7 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
             checklist_cols=['Lệnh sản xuất'],
         )
 
-    with tab_cd4:
+    elif cd_sheet_selected == CD_SHEET_OPTIONS[3]:
         st.markdown("### 🧪 Vật Tư → Lệnh Sản Xuất")
         st.markdown("Cùng dữ liệu với sheet Phân Bổ Chi Tiết, chỉ gộp nhóm lại theo TỪNG VẬT TƯ trước. Mỗi vật tư có 1 dòng nền xám "
                      "**\"(Tổng tồn kho vật tư)\"** hiện tổng tồn kho ở cột Tồn kho phân bổ, sau đó là các dòng chi tiết theo từng Lệnh sản xuất "
@@ -1303,7 +1340,7 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
             checklist_cols=['Mã Nguyên Vật Liệu', 'Lệnh sản xuất'],
         )
 
-    with tab_cd5:
+    elif cd_sheet_selected == CD_SHEET_OPTIONS[4]:
         st.markdown("### 🏭 Vật Tư Thiếu Cho Đơn Hàng Thật (Kèm Nhà Cung Cấp)")
         st.markdown("Số lượng thiếu ở đây CHỈ cộng dồn trên các lệnh không phải dự trữ (đơn hàng thật đã được ưu tiên "
                      "cấp tồn kho trước dự trữ ở các bảng trên) - phần T- dự trữ dù thiếu cũng không tính vào đây.")
