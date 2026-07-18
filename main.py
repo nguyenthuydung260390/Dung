@@ -30,17 +30,21 @@ authenticator = stauth.Authenticate(
     st.secrets["cookie"]["expiry_days"],
 )
 
-authenticator.login(fields={
-    'Form name': 'Đăng nhập', 'Username': 'Tên đăng nhập', 'Password': 'Mật khẩu', 'Login': 'Đăng nhập'
-})
+# Bọc form đăng nhập trong cột giữa hẹp hơn - trang đang để layout="wide" nên nếu không bọc, form sẽ kéo dài
+# hết chiều ngang màn hình rất mất thẩm mỹ, trong khi 1 form đăng nhập chỉ cần gọn ở giữa trang.
+_col_login_l, _col_login_mid, _col_login_r = st.columns([1, 1.4, 1])
+with _col_login_mid:
+    authenticator.login(fields={
+        'Form name': 'Đăng nhập', 'Username': 'Tên đăng nhập', 'Password': 'Mật khẩu', 'Login': 'Đăng nhập'
+    })
 
-_auth_status = st.session_state.get('authentication_status')
-if _auth_status is False:
-    st.error("❌ Sai tên đăng nhập hoặc mật khẩu.")
-    st.stop()
-elif _auth_status is None:
-    st.info("👋 Vui lòng đăng nhập để sử dụng hệ thống.")
-    st.stop()
+    _auth_status = st.session_state.get('authentication_status')
+    if _auth_status is False:
+        st.error("❌ Sai tên đăng nhập hoặc mật khẩu.")
+        st.stop()
+    elif _auth_status is None:
+        st.info("👋 Vui lòng đăng nhập để sử dụng hệ thống.")
+        st.stop()
 
 IS_ADMIN = USER_ROLES.get(st.session_state.get('username'), 'viewer') == 'admin'
 st.session_state['is_admin'] = IS_ADMIN
