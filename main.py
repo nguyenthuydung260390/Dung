@@ -100,13 +100,17 @@ div[data-testid="stPopover"] { margin-bottom: -8px; }
     font-weight: 700 !important;
     border: none !important;
 }
-.stTabs [data-baseweb="tab"] p { color: #ffffff !important; font-weight: 700 !important; }
+.stTabs [data-baseweb="tab"] p,
+.stTabs [data-baseweb="tab"] div,
+.stTabs [data-baseweb="tab"] span { color: #ffffff !important; font-weight: 700 !important; }
 .stTabs [data-baseweb="tab"]:hover { background-color: rgba(255,255,255,0.22); }
 .stTabs [aria-selected="true"] {
     background-color: #ffffff !important;
     color: var(--brand-blue-dark) !important;
 }
-.stTabs [aria-selected="true"] p { color: var(--brand-blue-dark) !important; font-weight: 700 !important; }
+.stTabs [aria-selected="true"] p,
+.stTabs [aria-selected="true"] div,
+.stTabs [aria-selected="true"] span { color: var(--brand-blue-dark) !important; font-weight: 700 !important; }
 .stTabs [data-baseweb="tab-highlight"] { display: none; }
 
 /* Khung nền xanh đậm bao quanh cả thanh tab - bọc bằng st.container(key=..."_tabbar_bg") ở nơi gọi st.tabs(),
@@ -1275,8 +1279,6 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
         )
 
     with tab_cd2:
-        st.markdown("### 📋 Phân Bổ Chi Tiết Theo Vật Tư × Lệnh")
-        st.markdown("Nền đỏ = Lệnh đơn hàng thật (không phải T-). Cột **Ngày về** ưu tiên lấy theo file đã tải ở mục Ngày về Vật tư Thiếu phía trên (nếu có); nếu vật tư đó chưa có trong file tải lên thì lấy theo đúng ngày về/ghi chú công ty đã ghi sẵn trong file báo cáo.")
         show_filterable_table(
             df_cd_display, key="grid_cd2",
             numeric_cols=['Số lượng LSX', 'Đã xuất', 'Tổng nhu cầu', 'Tổng tồn kho thực tế', 'Tồn kho phân bổ', 'Thiếu hụt đơn lẻ (Số âm)', 'Số lượng mua'],
