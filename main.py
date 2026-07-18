@@ -90,24 +90,26 @@ div[data-testid="stPopover"] { margin-bottom: -8px; }
 /* Cả THANH tab tô màu xanh đậm nguyên dải (không chỉ từng nút pill riêng lẻ) - giống thanh menu ngang màu
    teal trong ảnh mẫu người dùng cung cấp, áp dụng chung cho MỌI st.tabs() trong toàn bộ app (tất cả các sheet) */
 .stTabs [data-baseweb="tab-list"] {
-    gap: 6px;
-    background-color: var(--brand-blue-dark);
-    border-radius: 12px;
-    padding: 6px;
+    gap: 6px !important;
+    background-color: var(--brand-blue-dark) !important;
+    border-radius: 12px !important;
+    padding: 6px !important;
 }
 .stTabs [data-baseweb="tab"] {
-    background-color: transparent;
+    background-color: transparent !important;
     border-radius: 999px !important;
-    padding: 8px 20px;
-    color: #ffffff;
-    font-weight: 600;
+    padding: 8px 20px !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
     border: none !important;
 }
-.stTabs [data-baseweb="tab"]:hover { background-color: rgba(255,255,255,0.15); }
+.stTabs [data-baseweb="tab"] p { color: #ffffff !important; }
+.stTabs [data-baseweb="tab"]:hover { background-color: rgba(255,255,255,0.15) !important; }
 .stTabs [aria-selected="true"] {
     background-color: #ffffff !important;
     color: var(--brand-blue-dark) !important;
 }
+.stTabs [aria-selected="true"] p { color: var(--brand-blue-dark) !important; }
 .stTabs [data-baseweb="tab-highlight"] { display: none; }
 
 /* Toàn bộ sidebar tô nền xanh đậm (giống cột menu trái trong ảnh mẫu), chữ trắng để đọc được trên nền đậm.
@@ -148,6 +150,16 @@ div[data-testid="stPopover"] { margin-bottom: -8px; }
 [data-testid="stSidebar"] .stRadio label:has(input:checked) div[data-testid="stMarkdownContainer"] p {
     color: var(--brand-blue-dark) !important;
     font-weight: 700;
+}
+
+/* Hàng ô chọn nhanh (checklist_cols multiselect) ngay trên mỗi bảng - tô nền xanh nhạt để nổi bật thành 1 dải
+   riêng, thay vì chìm vào nền trắng như trước. Container tạo qua st.container(key=f"{key}_filter_row") nên
+   luôn có "_filter_row" trong tên class - dùng chọn theo kiểu "chứa chuỗi con" để áp dụng chung mọi bảng. */
+[class*="_filter_row"] {
+    background-color: #eaf1fd;
+    border-radius: 12px;
+    padding: 14px 16px 4px 16px;
+    margin-bottom: 10px;
 }
 
 /* Card bo tròn cho container/expander có viền (st.container(border=True), st.expander) */
@@ -539,15 +551,16 @@ def show_filterable_table(df, key, numeric_cols=None, negative_cols=None,
 
     checklist_cols = [c for c in (checklist_cols or []) if c in df.columns]
     if checklist_cols:
-        filter_cols = st.columns(len(checklist_cols))
-        for fc, col in zip(filter_cols, checklist_cols):
-            options = sorted(df[col].dropna().astype(str).unique().tolist())
-            with fc:
-                chosen = st.multiselect(
-                    f"{col} (để trống = tất cả)", options=options, default=[], key=f"{key}_filter_{col}"
-                )
-            if chosen:
-                df = df[df[col].astype(str).isin(chosen)]
+        with st.container(key=f"{key}_filter_row"):
+            filter_cols = st.columns(len(checklist_cols))
+            for fc, col in zip(filter_cols, checklist_cols):
+                options = sorted(df[col].dropna().astype(str).unique().tolist())
+                with fc:
+                    chosen = st.multiselect(
+                        f"{col} (để trống = tất cả)", options=options, default=[], key=f"{key}_filter_{col}"
+                    )
+                if chosen:
+                    df = df[df[col].astype(str).isin(chosen)]
 
     gb = GridOptionsBuilder.from_dataframe(df)
     # Bỏ hàng ô lọc nhỏ (floating filter) ngay dưới tiêu đề cột theo yêu cầu người dùng (gây rối mắt) - vẫn giữ
@@ -1236,7 +1249,6 @@ def render_can_doi_results(df_cd_tong_hop, df_cd_display, df_san_xuat_cd, df_thi
     ])
 
     with tab_cd1:
-        st.markdown("### 📊 Tổng Hợp Nhu Cầu Vật Tư")
         show_filterable_table(
             df_cd_tong_hop, key="grid_cd1",
             numeric_cols=['Tổng Tồn Kho Gốc', 'Tổng Nhu Cầu Sản Xuất', 'Cân đối kho (Thiếu hụt / Dự trữ)', 'Số lượng mua'],
