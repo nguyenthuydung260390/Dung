@@ -87,22 +87,26 @@ st.markdown("""
 /* Popover tên đăng nhập + hàng chứa nó không cần khoảng cách dưới lớn - kéo khối tab bên dưới lên sát hơn */
 div[data-testid="stPopover"] { margin-bottom: -8px; }
 
-/* Tab dạng pill bo tròn giống thanh menu trong ảnh mẫu */
+/* Cả THANH tab tô màu xanh đậm nguyên dải (không chỉ từng nút pill riêng lẻ) - giống thanh menu ngang màu
+   teal trong ảnh mẫu người dùng cung cấp, áp dụng chung cho MỌI st.tabs() trong toàn bộ app (tất cả các sheet) */
 .stTabs [data-baseweb="tab-list"] {
-    gap: 8px;
-    background-color: transparent;
+    gap: 6px;
+    background-color: var(--brand-blue-dark);
+    border-radius: 12px;
+    padding: 6px;
 }
 .stTabs [data-baseweb="tab"] {
-    background-color: #eaf1fd;
+    background-color: transparent;
     border-radius: 999px !important;
     padding: 8px 20px;
-    color: var(--brand-blue-dark);
+    color: #ffffff;
     font-weight: 600;
     border: none !important;
 }
+.stTabs [data-baseweb="tab"]:hover { background-color: rgba(255,255,255,0.15); }
 .stTabs [aria-selected="true"] {
-    background-color: var(--brand-blue) !important;
-    color: #ffffff !important;
+    background-color: #ffffff !important;
+    color: var(--brand-blue-dark) !important;
 }
 .stTabs [data-baseweb="tab-highlight"] { display: none; }
 
@@ -502,6 +506,17 @@ AGGRID_LOCALE_VI = {
     'pageSize': 'Cỡ trang',
 }
 
+# --- TÔ MÀU XANH ĐẬM CHO HÀNG TIÊU ĐỀ CỘT CỦA BẢNG - dùng custom_css của AgGrid (khác với <style> CSS thường của
+# trang, vì bảng AgGrid render trong khung riêng, CSS trang ngoài không chắc chạm tới được) - áp dụng chung cho
+# MỌI bảng trong toàn bộ app (tất cả các sheet) qua show_filterable_table. ---
+AGGRID_CUSTOM_CSS = {
+    ".ag-header": {"background-color": "#1d4ed8 !important", "border-bottom": "none !important"},
+    ".ag-header-cell-text": {"color": "#ffffff !important", "font-weight": "700 !important"},
+    ".ag-header-cell": {"color": "#ffffff !important"},
+    ".ag-icon": {"color": "#ffffff !important"},
+    ".ag-sort-ascending-icon, .ag-sort-descending-icon, .ag-sort-none-icon": {"color": "#ffffff !important"},
+}
+
 def show_filterable_table(df, key, numeric_cols=None, negative_cols=None,
                            shortfall_target_col=None, shortfall_ref_col=None,
                            row_style_js=None, height=420, checklist_cols=None):
@@ -585,7 +600,7 @@ def show_filterable_table(df, key, numeric_cols=None, negative_cols=None,
     AgGrid(
         df, gridOptions=grid_options, height=height, theme='alpine', key=key,
         allow_unsafe_jscode=True, fit_columns_on_grid_load=False,
-        update_mode=GridUpdateMode.NO_UPDATE,
+        update_mode=GridUpdateMode.NO_UPDATE, custom_css=AGGRID_CUSTOM_CSS,
     )
 
 @st.dialog("📄 Xem toàn màn hình", width="large")
@@ -593,7 +608,7 @@ def _show_table_fullscreen(df, grid_options, dialog_key):
     AgGrid(
         df, gridOptions=grid_options, height=720, theme='alpine', key=dialog_key,
         allow_unsafe_jscode=True, fit_columns_on_grid_load=False,
-        update_mode=GridUpdateMode.NO_UPDATE,
+        update_mode=GridUpdateMode.NO_UPDATE, custom_css=AGGRID_CUSTOM_CSS,
     )
 
 # --- PHÂN LOẠI NVL THEO ĐẦU MÃ (dùng chung: 2,3 = Nguyên liệu | 4 = Bao bì cấp 1 | 5 = Bao bì cấp 2) ---
