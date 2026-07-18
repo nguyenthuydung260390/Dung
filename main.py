@@ -131,9 +131,10 @@ div[data-testid="stPopover"] { margin-bottom: -8px; }
     width: 100%;
     font-weight: 500;
     border: 1px solid transparent;
+    background-color: rgba(255,255,255,0.10);
 }
 [data-testid="stSidebar"] .stRadio label div[data-testid="stMarkdownContainer"] p { color: #ffffff; }
-[data-testid="stSidebar"] .stRadio label:hover { background-color: rgba(255,255,255,0.12); }
+[data-testid="stSidebar"] .stRadio label:hover { background-color: rgba(255,255,255,0.20); }
 /* :has(input:checked) đọc thẳng trạng thái chọn của thẻ <input type="radio"> gốc - đáng tin cậy hơn dò theo
    thuộc tính data-* riêng của Streamlit (có thể đổi tên giữa các bản), giống cách chọn CSS chuẩn của trình duyệt */
 [data-testid="stSidebar"] .stRadio label:has(input:checked) {
